@@ -20,7 +20,7 @@ export const formatSalary = (min, max, currency = 'USD', period = 'YEAR') => {
 
 export const employmentBadgeColor = (type) => {
   const map = {
-    FULLTIME: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
+    FULLTIME: 'bg-brand-100 text-brand-800 dark:bg-brand-900/40 dark:text-brand-200',
     PARTTIME: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
     CONTRACTOR: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400',
     INTERN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
@@ -31,4 +31,15 @@ export const employmentBadgeColor = (type) => {
 export const formatEmploymentType = (type) => {
   const map = { FULLTIME: 'Full-time', PARTTIME: 'Part-time', CONTRACTOR: 'Contract', INTERN: 'Internship' }
   return map[type] || type
+}
+
+export function safeExternalUrl(value) {
+  if (!value || typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    if (url.username || url.password) return null
+    return ['https:', 'http:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
 }

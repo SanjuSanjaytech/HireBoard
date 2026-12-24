@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { searchJobs } from '../services/jobService'
-import { toast } from 'react-hot-toast'
 
 export function useJobs() {
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [fallback, setFallback] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const controllerRef = useRef(null)
   const requestIdRef = useRef(0)
@@ -23,6 +23,7 @@ export function useJobs() {
 
     setLoading(true)
     setError(null)
+    if (reset) setFallback(false)
     if (reset) {
       setJobs([])
       nextCursorRef.current = null
@@ -33,9 +34,7 @@ export function useJobs() {
       const response = await searchJobs({ ...params, cursor, signal: controller.signal })
       if (requestId !== requestIdRef.current) return
 
-      if (response.fallback) {
-        toast('Live API temporarily unavailable. Showing demo jobs.', { icon: '⚠️' })
-      }
+      setFallback(Boolean(response.fallback))
 
       const payload = response.data || {}
       const results = Array.isArray(payload.jobs)
@@ -68,5 +67,5 @@ export function useJobs() {
 
   useEffect(() => () => controllerRef.current?.abort(), [])
 
-  return { jobs, loading, error, fetch, loadMore, hasMore }
+  return { jobs, loading, error, fallback, fetch, loadMore, hasMore }
 }

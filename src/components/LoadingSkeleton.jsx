@@ -1,6 +1,6 @@
 export function JobCardSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 animate-pulse">
+    <div aria-hidden="true" className="min-h-[240px] rounded-2xl border border-gray-200 bg-white p-4 animate-pulse dark:border-gray-800 dark:bg-gray-900 sm:p-5">
       <div className="flex items-start gap-3">
         <div className="w-11 h-11 rounded-xl bg-gray-100 dark:bg-gray-800 flex-shrink-0" />
         <div className="flex-1">
@@ -27,7 +27,7 @@ export function JobCardSkeleton() {
 
 export function JobDetailSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-8 animate-pulse">
+    <div aria-hidden="true" className="rounded-2xl border border-gray-200 bg-white p-6 animate-pulse dark:border-gray-800 dark:bg-gray-900 sm:p-8">
       <div className="flex items-start gap-4 mb-6">
         <div className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-gray-800" />
         <div className="flex-1">
@@ -35,8 +35,8 @@ export function JobDetailSkeleton() {
           <div className="h-4 w-1/3 bg-gray-100 dark:bg-gray-800 rounded" />
         </div>
       </div>
-      {[...Array(6)].map((_, i) => (
-        <div key={i} className="h-4 bg-gray-100 dark:bg-gray-800 rounded mb-3" style={{ width: `${70 + Math.random() * 30}%` }} />
+      {[88, 72, 94, 66, 82, 53].map((width, i) => (
+        <div key={i} className="mb-3 h-4 rounded bg-gray-100 dark:bg-gray-800" style={{ width: `${width}%` }} />
       ))}
     </div>
   )

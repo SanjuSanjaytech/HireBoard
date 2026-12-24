@@ -1,4 +1,4 @@
-import { mockJobs } from '../data/mockJobs'
+import { mockJobs } from '../data/mockJobs.js'
 
 async function getJson(url, signal) {
   const response = await fetch(url, { signal })
@@ -43,16 +43,26 @@ export const searchJobs = async ({
 };
 
 export const getJobDetails = async (job_id, signal) => {
-  if (job_id.startsWith('mock-')) {
+  const requestedJobId = String(job_id || '').trim()
+  if (!requestedJobId || requestedJobId.length > 4000) throw new Error('A valid job ID is required.')
+
+  if (requestedJobId.startsWith('mock-')) {
     return {
       data: mockJobs.filter(
-        job => job.job_id === job_id
+        job => job.job_id === requestedJobId
       )
     }
   }
 
-  const params = new URLSearchParams({ job_id })
-  return getJson(`/api/jobs/details?${params.toString()}`, signal)
+  const params = new URLSearchParams({ job_id: requestedJobId })
+  const response = await getJson(`/api/jobs/details?${params.toString()}`, signal)
+  if (!Array.isArray(response.data) || !response.data[0]) return response
+  return {
+    ...response,
+    data: response.data.map((job, index) => index === 0 && !String(job?.job_id || '').trim()
+      ? { ...job, job_id: requestedJobId }
+      : job),
+  }
 }
 
 export const getSimilarJobs = async (job_id, signal) => {

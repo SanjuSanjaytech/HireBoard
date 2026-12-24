@@ -81,10 +81,11 @@ export function SavedProvider({ children }) {
     if (isLoading) throw new Error('Saved jobs are still loading. Please try again in a moment.')
     if (!job?.job_id || pendingIds.current.has(job.job_id)) return undefined
     pendingIds.current.add(job.job_id)
-    const alreadySaved = visibleSaved.some(item => item.job_id === job.job_id)
+    const currentSaved = userId && supabase ? visibleSaved : readGuestSaved()
+    const alreadySaved = currentSaved.some(item => item.job_id === job.job_id)
     const nextSaved = alreadySaved
-      ? visibleSaved.filter(item => item.job_id !== job.job_id)
-      : [job, ...visibleSaved]
+      ? currentSaved.filter(item => item.job_id !== job.job_id)
+      : [job, ...currentSaved]
 
     try {
       if (userId && supabase) {
@@ -99,7 +100,12 @@ export function SavedProvider({ children }) {
         throw new Error('Browser storage is unavailable, so this change could not be saved on this device.')
       }
 
-      setSaved(nextSaved)
+      setSaved(current => {
+        const base = savedOwner === userId ? current : visibleSaved
+        if (alreadySaved) return base.filter(item => item.job_id !== job.job_id)
+        if (base.some(item => item.job_id === job.job_id)) return base
+        return [job, ...base]
+      })
       setSavedOwner(userId)
       setError('')
       return !alreadySaved
@@ -126,8 +132,33 @@ export function SavedProvider({ children }) {
     setError('')
   }
 
+  const reload = async () => {
+    setError('')
+    if (!userId || !supabase) {
+      setSaved(readGuestSaved())
+      setSavedOwner(null)
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    try {
+      const { data, error: queryError } = await supabase
+        .from('saved_jobs')
+        .select('job_id, job_data')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+      if (queryError) throw queryError
+      setSaved((data || []).map(row => row.job_data).filter(Boolean))
+      setSavedOwner(userId)
+    } catch {
+      setError('Your cloud-saved jobs could not be loaded. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
-    <SavedContext.Provider value={{ saved: visibleSaved, toggle, isSaved, clearAll, loading: isLoading, error }}>
+    <SavedContext.Provider value={{ saved: visibleSaved, toggle, isSaved, clearAll, reload, loading: isLoading, error }}>
       {children}
     </SavedContext.Provider>
   )

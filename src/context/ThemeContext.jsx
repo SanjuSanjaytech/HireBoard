@@ -3,14 +3,22 @@ import { ThemeContext } from './ThemeContextValue'
 
 export function ThemeProvider({ children }) {
   const [dark, setDark] = useState(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored) return stored === 'dark'
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
+    try {
+      const stored = window.localStorage.getItem('theme')
+      if (stored) return stored === 'dark'
+    } catch {
+      // Theme remains usable even when browser storage is disabled.
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches || false
   })
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
+    try {
+      window.localStorage.setItem('theme', dark ? 'dark' : 'light')
+    } catch {
+      // The current tab still receives the selected theme.
+    }
   }, [dark])
 
   return (

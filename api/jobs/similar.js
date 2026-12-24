@@ -1,10 +1,10 @@
-import { callJSearch, requestQuery, sendJson, sendMethodNotAllowed, sendProviderError } from '../../src/server/jsearch.js'
+import { callJSearch, MAX_JOB_ID_LENGTH, requestQuery, sendJson, sendMethodNotAllowed, sendProviderError } from '../../src/server/jsearch.js'
 
 export async function similarHandler(req, res) {
   if (req.method !== 'GET') return sendMethodNotAllowed(res)
 
   const jobId = (requestQuery(req).get('job_id') || '').trim()
-  if (!jobId || jobId.length > 200) {
+  if (!jobId || jobId.length > MAX_JOB_ID_LENGTH) {
     return sendJson(res, 400, { error: 'A valid job ID is required.' })
   }
 

@@ -1,6 +1,8 @@
 # HIREBOARD
 ### Technical Documentation
 
+> **Current-code note:** This document was written for the original assessment submission and contains outdated claims about API endpoints, persistence, fallback behavior, and deployment. Treat it as historical background only. For current behavior, use the root [`README.md`](../README.md) and source code. Saved searches and the application tracker use local migration 002; profiles use local migration 003; private profile photos use migration 004. The project owner reports that migrations 002–004 have not been applied to the hosted project.
+
 | Author | Stack | Live Demo | Repository |
 |---|---|---|---|
 | Bangaru Sanjay | React · Vite · Tailwind CSS | [hire-board-omega.vercel.app](https://hire-board-omega.vercel.app) | [github.com/SanjuSanjaytech/HireBoard](https://github.com/SanjuSanjaytech/HireBoard) |

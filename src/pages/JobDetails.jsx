@@ -4,19 +4,26 @@ import { ArrowLeft, MapPin, Clock, Building2, ExternalLink, Bookmark, CheckCircl
 import toast from 'react-hot-toast'
 import { getJobDetails, getSimilarJobs } from '../services/jobService'
 import { useSaved } from '../hooks/useSaved'
+import { useAuth } from '../hooks/useAuth'
+import { useApplications } from '../hooks/useApplications'
 import { JobDetailSkeleton} from '../components/LoadingSkeleton'
 import JobCard from '../components/JobCard'
-import { timeAgo, formatSalary, formatEmploymentType, employmentBadgeColor } from '../utils/helpers'
+import { timeAgo, formatSalary, formatEmploymentType, employmentBadgeColor, safeExternalUrl } from '../utils/helpers'
 
 
 export default function JobDetails() {
   const { id } = useParams()
   const { toggle, isSaved, loading: savedJobsLoading } = useSaved()
+  const { user, configured } = useAuth()
+  const { items: applications, track, loading: applicationsLoading } = useApplications()
   const [saving, setSaving] = useState(false)
+  const [tracking, setTracking] = useState(false)
   const [job, setJob] = useState(null)
   const [similar, setSimilar] = useState([])
+  const [similarError, setSimilarError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -26,6 +33,7 @@ export default function JobDetails() {
     setError(null)
     setJob(null)
     setSimilar([])
+    setSimilarError(false)
     getJobDetails(id, controller.signal)
       .then(d => {
         if (!active) return
@@ -34,7 +42,7 @@ export default function JobDetails() {
       })
       .catch(requestError => {
         if (!active || requestError.name === 'AbortError') return
-        setError('Failed to load job details')
+        setError(requestError.message || 'Failed to load job details')
         setLoading(false)
       })
 
@@ -43,14 +51,16 @@ export default function JobDetails() {
         .then(d => {
           if (active) setSimilar(d.data?.slice(0, 4) || [])
         })
-        .catch(() => {})
+        .catch(requestError => {
+          if (active && requestError.name !== 'AbortError') setSimilarError(true)
+        })
     }
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [id])
+  }, [id, retryCount])
 
   if (loading) return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -59,14 +69,24 @@ export default function JobDetails() {
   )
 
   if (error || !job) return (
-    <div className="max-w-4xl mx-auto px-4 py-8 text-center">
-      <p className="text-gray-500">{error || 'Job not found'}</p>
-      <Link to="/jobs" className="mt-4 inline-block text-brand-600 hover:underline text-sm">← Back to jobs</Link>
+    <div className="page-shell max-w-4xl py-10 text-center">
+      <div role="alert" className="surface px-6 py-12">
+        <p className="eyebrow">Job details</p>
+        <h1 className="mt-2 font-display text-2xl text-gray-950 dark:text-white">{error || 'This job could not be found.'}</h1>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">The listing may have expired at its original source. You can retry or return to search.</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => setRetryCount(value => value + 1)} className="button-primary">Try again</button>
+          <Link to="/jobs" className="button-secondary">Back to jobs</Link>
+        </div>
+      </div>
     </div>
   )
 
   const saved = isSaved(job.job_id)
+  const trackedApplication = applications.find(item => item.job_id === job.job_id)
   const salary = formatSalary(job.job_min_salary, job.job_max_salary, job.job_salary_currency, job.job_salary_period)
+  const applyUrl = safeExternalUrl(job.job_apply_link)
+  const employerWebsiteUrl = safeExternalUrl(job.employer_website)
 
   const handleSave = async () => {
     if (saving) return
@@ -80,6 +100,19 @@ export default function JobDetails() {
       toast.error(saveError.message || 'Could not update saved jobs.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleTrack = async () => {
+    if (tracking) return
+    setTracking(true)
+    try {
+      await track(job)
+      toast.success('Job added to your application tracker.')
+    } catch (trackError) {
+      toast.error(trackError.message || 'Could not add this job to your tracker.', { id: 'application-track-error' })
+    } finally {
+      setTracking(false)
     }
   }
 
@@ -143,7 +176,7 @@ export default function JobDetails() {
           {job.job_description && (
             <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">Job Description</h2>
-              <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line line-clamp-[20]">
+              <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line">
                 {job.job_description}
               </div>
             </div>
@@ -178,14 +211,11 @@ export default function JobDetails() {
         <div className="space-y-4">
           {/* Apply card */}
           <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 sticky top-24">
-            <a
-              href={job.job_apply_link}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full flex items-center justify-center gap-2 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl transition-colors text-sm mb-3"
-            >
-              Apply Now <ExternalLink size={14} />
-            </a>
+            {applyUrl ? (
+              <a href={applyUrl} target="_blank" rel="noopener noreferrer" className="button-primary mb-3 w-full">Apply on original site <ExternalLink size={14} aria-hidden="true" /></a>
+            ) : (
+              <p role="status" className="mb-3 rounded-xl bg-gray-50 px-3 py-3 text-center text-xs leading-5 text-gray-600 dark:bg-gray-800 dark:text-gray-300">The job source did not provide an application link.</p>
+            )}
             <button
               onClick={handleSave}
               disabled={saving || savedJobsLoading}
@@ -198,6 +228,21 @@ export default function JobDetails() {
               <Bookmark size={15} fill={saved ? 'currentColor' : 'none'} />
               {saved ? 'Saved' : 'Save Job'}
             </button>
+            {configured && user ? (
+              trackedApplication ? (
+                <Link to="/applications" className="w-full mt-3 flex items-center justify-center px-5 py-3 border border-accent-200 dark:border-accent-800 text-accent-700 dark:text-accent-300 font-medium rounded-xl text-sm">
+                  In tracker · View tracker
+                </Link>
+              ) : (
+                <button type="button" onClick={handleTrack} disabled={tracking || applicationsLoading} className="w-full mt-3 px-5 py-3 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-brand-300 hover:text-brand-600 disabled:opacity-50 font-medium rounded-xl text-sm">
+                  {applicationsLoading ? 'Loading tracker…' : tracking ? 'Adding…' : 'Add to tracker'}
+                </button>
+              )
+            ) : (
+              <Link to="/account" className="w-full mt-3 flex items-center justify-center px-5 py-3 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-brand-300 hover:text-brand-600 font-medium rounded-xl text-sm">
+                Sign in to track
+              </Link>
+            )}
 
             {/* Company info */}
             <div className="mt-5 pt-5 border-t border-gray-50 dark:border-gray-800 space-y-3">
@@ -210,8 +255,8 @@ export default function JobDetails() {
                 </div>
                 <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{job.employer_name}</span>
               </div>
-              {job.employer_website && (
-                <a href={job.employer_website} target="_blank" rel="noreferrer" className="text-xs text-brand-500 hover:underline flex items-center gap-1">
+              {employerWebsiteUrl && (
+                <a href={employerWebsiteUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-700 hover:underline flex items-center gap-1 dark:text-brand-300">
                   Visit website <ExternalLink size={10} />
                 </a>
               )}
@@ -229,6 +274,7 @@ export default function JobDetails() {
           </div>
         </div>
       )}
+      {similarError && <p role="status" className="mt-8 text-sm text-gray-500 dark:text-gray-400">Similar jobs could not be loaded right now.</p>}
     </div>
   )
 }

@@ -1,139 +1,100 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Zap, Shield, Globe, TrendingUp, Search, Bookmark, Bell } from 'lucide-react'
+import { ArrowRight, Bookmark, BriefcaseBusiness, Check, Compass, Layers3, ListChecks, SearchCheck } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
+import { useAuth } from '../hooks/useAuth'
 
-const stats = [
-  { value: '50K+', label: 'Live Job Listings' },
-  { value: '10K+', label: 'Companies Hiring' },
-  { value: '120+', label: 'Countries' },
-  { value: '98%', label: 'Uptime' },
-]
-
-const features = [
-  { Icon: Zap, title: 'Real-time Listings', desc: 'Jobs updated live via JSearch API. Always fresh, never stale.' },
-  { Icon: Search, title: 'Smart Search', desc: 'Search by keyword and location. Filter by type, date, and remote.' },
-  { Icon: Bookmark, title: 'Save Jobs', desc: 'Bookmark roles and revisit them anytime. Stored locally, no account needed.' },
-  { Icon: Shield, title: 'Verified Sources', desc: 'Jobs sourced directly from company career pages and top job boards.' },
-  { Icon: Globe, title: 'Global Reach', desc: 'Find remote roles or onsite opportunities across 120+ countries.' },
-  { Icon: Bell, title: 'Filter & Sort', desc: 'Full-time, part-time, contract, internship — filter to exactly what you need.' },
-]
-
-const categories = [
-  { label: 'React Developer', query: 'react developer' },
-  { label: 'Node.js', query: 'nodejs developer' },
-  { label: 'Full Stack', query: 'full stack developer' },
-  { label: 'Python', query: 'python developer' },
-  { label: 'DevOps', query: 'devops engineer' },
-  { label: 'UI/UX Design', query: 'ui ux designer' },
-  { label: 'Data Engineer', query: 'data engineer' },
-  { label: 'Mobile Dev', query: 'mobile developer' },
+const steps = [
+  { n: '01', icon: Compass, title: 'Explore with intent', copy: 'Search by role and location. Then narrow the results with supported job filters.' },
+  { n: '02', icon: Bookmark, title: 'Keep a shortlist', copy: 'Save the roles worth another look. Signed-out saves stay in this browser.' },
+  { n: '03', icon: ListChecks, title: 'Move the process forward', copy: 'Sign in to save searches and track application status with private notes.' },
 ]
 
 export default function Landing() {
+  const { user } = useAuth()
   return (
-    <div className="overflow-hidden">
-      {/* Hero */}
-      <section className="relative pt-20 pb-28 px-4">
-        {/* Background gradient */}
-        <div className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-gradient-to-b from-brand-100/60 to-transparent dark:from-brand-900/20 rounded-full blur-3xl" />
-        </div>
-
-        <div className="max-w-4xl mx-auto text-center animate-slide-up">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-semibold rounded-full mb-6 border border-brand-100 dark:border-brand-800">
-            <TrendingUp size={12} />
-            Real-time jobs powered by JSearch API
-          </div>
-
-          <h1 className="font-display text-5xl sm:text-6xl font-extrabold leading-tight tracking-tight text-gray-900 dark:text-white mb-6">
-            Find your next{' '}
-            <span className="gradient-text">developer role</span>
-            <br />without the noise
-          </h1>
-
-          <p className="text-lg text-gray-500 dark:text-gray-400 max-w-xl mx-auto mb-10 leading-relaxed">
-            HireBoard surfaces real job listings from across the web. Search, filter, save, and apply — all in one clean interface.
-          </p>
-
-          <div className="max-w-2xl mx-auto mb-6">
-            <SearchBar />
-          </div>
-
-          <p className="text-xs text-gray-400 mb-10">Popular: {' '}
-            {['React', 'Node.js', 'Python', 'Remote'].map((t, i) => (
-              <span key={t}>
-                <Link to={`/jobs?q=${t}`} className="text-brand-500 hover:underline">{t}</Link>
-                {i < 3 ? ' · ' : ''}
-              </span>
-            ))}
-          </p>
-        </div>
-
-        {/* Stats */}
-        <div className="max-w-3xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4">
-          {stats.map(s => (
-            <div key={s.label} className="text-center p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-sm">
-              <p className="font-display text-2xl font-bold gradient-text">{s.value}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{s.label}</p>
+    <div className="animate-fade-in">
+      <section className="page-shell pb-12 pt-10 sm:pb-16 sm:pt-16 lg:pb-20 lg:pt-20">
+        <div className="grid items-center gap-10 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,.75fr)] xl:gap-16">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-brand-800 shadow-sm dark:border-brand-800 dark:bg-[#151c30] dark:text-brand-200">
+              <span className="h-2 w-2 rounded-full bg-accent-500" /> A clearer way to move careers forward
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="py-16 px-4 bg-gray-50 dark:bg-gray-900/50">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="font-display text-2xl font-bold text-center text-gray-900 dark:text-white mb-8">Browse by role</h2>
-          <div className="flex flex-wrap justify-center gap-3">
-            {categories.map(c => (
-              <Link
-                key={c.label}
-                to={`/jobs?q=${encodeURIComponent(c.query)}`}
-                className="px-4 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-300 hover:border-brand-400 hover:text-brand-600 dark:hover:text-brand-400 hover:shadow-sm transition-all"
-              >
-                {c.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section className="py-20 px-4">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-14">
-            <h2 className="font-display text-3xl font-bold text-gray-900 dark:text-white mb-3">
-              Everything you need to land a job
-            </h2>
-            <p className="text-gray-500 dark:text-gray-400 max-w-md mx-auto text-sm">
-              No account required. No spam. Just jobs.
+            <h1 className="mt-6 max-w-3xl text-[2.8rem] font-extrabold leading-[.99] tracking-[-.065em] text-slate-950 dark:text-white sm:text-6xl lg:text-[4.6rem]">
+              Find your next role. <span className="text-brand-600 dark:text-brand-300">Keep the next step clear.</span>
+            </h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-300 sm:text-lg sm:leading-8">
+              HireBoard brings job discovery, your shortlist, and application progress into one focused workspace—without turning the search into another full-time job.
             </p>
+            <div className="mt-8 max-w-4xl rounded-[20px] border border-slate-200 bg-white p-2 shadow-panel dark:border-slate-800 dark:bg-[#151c30] sm:p-3">
+              <SearchBar />
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5"><Check size={14} className="text-brand-600" aria-hidden="true" /> Browse without signing in</span>
+              <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:block" aria-hidden="true" />
+              <span>Listings are provided by JSearch and may change at the original source.</span>
+            </div>
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+              <span className="text-slate-400 dark:text-slate-500">Try a search</span>
+              <Link to="/jobs?q=product+designer" className="rounded underline decoration-brand-300 underline-offset-4 hover:text-brand-700 dark:hover:text-brand-300">Product designer</Link>
+              <Link to="/jobs?q=software+engineer" className="rounded underline decoration-brand-300 underline-offset-4 hover:text-brand-700 dark:hover:text-brand-300">Software engineer</Link>
+              <Link to="/jobs?q=data+analyst" className="rounded underline decoration-brand-300 underline-offset-4 hover:text-brand-700 dark:hover:text-brand-300">Data analyst</Link>
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {features.map(({ Icon, title, desc }) => (
-              <div key={title} className="p-6 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-md transition-all group">
-                <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center mb-4 group-hover:bg-brand-100 dark:group-hover:bg-brand-900/50 transition-colors">
-                  <Icon size={18} className="text-brand-600 dark:text-brand-400" />
+
+          <div className="relative mx-auto w-full max-w-[490px] xl:mr-0">
+            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-3xl border border-brand-200 dark:border-brand-800" aria-hidden="true" />
+            <div className="relative overflow-hidden rounded-[28px] border border-[#29354e] bg-[#111a2e] p-5 text-white shadow-float sm:p-7">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[.19em] text-cyan-300">A search with a point of view</p>
+                  <h2 className="mt-2 text-xl font-bold tracking-[-.04em] sm:text-2xl">From “maybe” to momentum.</h2>
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1.5">{title}</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">{desc}</p>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.06] text-cyan-200"><BriefcaseBusiness size={18} aria-hidden="true" /></span>
               </div>
-            ))}
+              <div className="mt-7 space-y-3">
+                <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/[.045] p-4">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-500/20 text-brand-200"><SearchCheck size={16} aria-hidden="true" /></span>
+                  <div><p className="text-xs font-bold">A role that fits</p><p className="mt-1 text-[11px] leading-5 text-slate-400">Search by job title and location, then refine the list.</p></div>
+                </div>
+                <div className="ml-5 h-4 border-l border-dashed border-cyan-300/40" aria-hidden="true" />
+                <div className="flex gap-3 rounded-2xl border border-white/10 bg-white/[.045] p-4">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-500/15 text-orange-200"><Layers3 size={16} aria-hidden="true" /></span>
+                  <div><p className="text-xs font-bold">A shortlist you control</p><p className="mt-1 text-[11px] leading-5 text-slate-400">Keep promising listings close and compare later.</p></div>
+                </div>
+                <div className="ml-5 h-4 border-l border-dashed border-cyan-300/40" aria-hidden="true" />
+                <div className="flex gap-3 rounded-2xl border border-cyan-200/15 bg-cyan-300/[.08] p-4">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-cyan-200/10 text-cyan-200"><ListChecks size={16} aria-hidden="true" /></span>
+                  <div><p className="text-xs font-bold">A deliberate next step</p><p className="mt-1 text-[11px] leading-5 text-slate-400">Track an application and keep your own notes.</p></div>
+                </div>
+              </div>
+              <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-[10px] text-slate-400">
+                <span>{user ? 'Your signed-in workspace is ready.' : 'Start browsing now. Sign in when you want sync.'}</span>
+                <span className="font-bold tracking-[.18em] text-slate-500">H / B</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="py-20 px-4">
-        <div className="max-w-2xl mx-auto text-center bg-gradient-to-br from-brand-600 to-brand-700 rounded-3xl p-12 shadow-xl shadow-brand-200/50 dark:shadow-brand-900/50">
-          <h2 className="font-display text-3xl font-bold text-white mb-3">Ready to find your next role?</h2>
-          <p className="text-brand-200 text-sm mb-8">Thousands of developer jobs updated in real time.</p>
-          <Link
-            to="/jobs"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-white text-brand-700 font-semibold rounded-xl hover:bg-brand-50 transition-colors text-sm"
-          >
-            Browse All Jobs <ArrowRight size={16} />
-          </Link>
+      <section className="border-y border-slate-200 bg-white/70 dark:border-slate-800 dark:bg-[#111827]/75">
+        <div className="page-shell py-12 sm:py-16">
+          <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div><p className="eyebrow">A small, useful system</p><h2 className="mt-2 text-2xl font-extrabold tracking-[-.045em] text-slate-950 dark:text-white sm:text-3xl">Keep the search in motion.</h2></div>
+            <p className="max-w-md text-sm leading-6 text-slate-600 dark:text-slate-400">No vanity metrics—just the tools to move from discovery to a clear next action.</p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-3">
+            {steps.map(({ n, icon: Icon, title, copy }, index) => (
+              <article key={n} className={`rounded-[20px] border p-5 sm:p-6 ${index === 1 ? 'border-brand-200 bg-brand-50/70 dark:border-brand-900 dark:bg-brand-900/10' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-[#151c30]'}`}>
+                <div className="flex items-center justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-brand-300"><Icon size={18} aria-hidden="true" /></span><span className="text-xs font-black tracking-[.12em] text-slate-300 dark:text-slate-600">{n}</span></div>
+                <h3 className="mt-5 text-sm font-extrabold text-slate-950 dark:text-white">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{copy}</p>
+              </article>
+            ))}
+          </div>
+          <div className="mt-6 flex flex-col gap-4 rounded-[20px] bg-[#111a2e] p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div><p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-cyan-300">Your workspace, your pace</p><p className="mt-1 text-sm text-slate-300">{user ? 'Jump back into your saved work or keep searching.' : 'Saved jobs work in this browser. Sign in for account-backed searches and tracking.'}</p></div>
+            <Link to={user ? '/applications' : '/account'} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-slate-950 hover:bg-cyan-100">{user ? 'Open your tracker' : 'Set up an account'} <ArrowRight size={14} aria-hidden="true" /></Link>
+          </div>
         </div>
       </section>
     </div>

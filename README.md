@@ -6,11 +6,15 @@ A job-search application built with React and Vite. HireBoard searches JSearch l
 
 ## Live Demo
 
+The deployed link remains on the previous release; the changes in this working tree are local and have not been deployed.
+
 🔗 **[hire-board-omega.vercel.app](https://hire-board-omega.vercel.app)**
 
 ---
 
-## Screenshots
+## Earlier Screenshots
+
+The screenshots below are from the assessment submission and do not show the current local redesign.
 
 ### Landing Page
 ![Landing Page](https://github.com/user-attachments/assets/a2eae5bf-61fe-4c8a-8bfa-d9935102c6c4)
@@ -34,12 +38,15 @@ A job-search application built with React and Vite. HireBoard searches JSearch l
 - **Job detail page** — description, responsibilities, requirements, benefits, similar jobs
 - **Save jobs** — localStorage for signed-out visitors; Supabase Postgres for signed-in users when configured
 - **Optional email/password accounts** via Supabase Auth
+- **Saved searches** — persist and rerun a keyword/location/filter snapshot for signed-in users
+- **Application tracker** — track status and private notes for a job; user-owned rows are protected by RLS
+- **Profile and preferences** — owner-scoped name, headline, location, skills, employment type, and remote preference
 - **Dark mode** — system preference + manual toggle
 - **Loading skeletons** — smooth perceived performance
 - **Toast notifications** — save/remove feedback
 - **Empty & error states** — clear user guidance
 - **Fully responsive** — mobile, tablet, desktop
-- **CI/CD pipeline** — GitHub Actions → Vercel
+- **CI checks** — GitHub Actions runs lint, mocked tests, and a production build
 
 ---
 
@@ -47,7 +54,7 @@ A job-search application built with React and Vite. HireBoard searches JSearch l
 
 | Layer | Technology |
 |---|---|
-| Frontend | React.js 18, Vite 5 |
+| Frontend | React.js 18, Vite 7 |
 | Styling | Tailwind CSS 3 |
 | Routing | React Router DOM v7 |
 | HTTP Client | Native `fetch` |
@@ -77,11 +84,16 @@ src/
 │   ├── Landing.jsx
 │   ├── Jobs.jsx
 │   ├── JobDetails.jsx
-│   └── SavedJobs.jsx
+│   ├── SavedJobs.jsx
+│   ├── SavedSearches.jsx
+│   └── Applications.jsx
 ├── services/          # Browser calls to same-origin API routes
-│   └── jobService.js
+│   ├── jobService.js
+│   └── userDataService.js
 ├── hooks/             # Custom React hooks
-│   └── useJobs.js
+│   ├── useJobs.js
+│   ├── useSavedSearches.js
+│   └── useApplications.js
 ├── utils/             # Utility/helper functions
 │   └── helpers.js
 ├── context/           # React context providers
@@ -92,7 +104,7 @@ src/
 └── App.jsx
 api/                   # Vercel serverless JSearch proxy routes
 src/server/            # Shared server-only JSearch request helpers
-supabase/migrations/   # Row-level-security schema for saved jobs
+supabase/migrations/   # Row-level-security schemas for user-owned data
 ```
 
 ---
@@ -109,14 +121,13 @@ supabase/migrations/   # Row-level-security schema for saved jobs
 
 ```bash
 # Clone the repository
-git remote add origin https://github.com/SanjuSanjaytech/HireBoard.git
-cd hireboard
+git clone https://github.com/SanjuSanjaytech/HireBoard.git
+cd HireBoard
 
 # Install dependencies
 npm install
 
-# Create environment file
-cp .env.example .env
+# Copy .env.example to .env and fill in local configuration values
 ```
 
 ---
@@ -133,7 +144,7 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 
 Only `VITE_SUPABASE_*` values are exposed to browser code. The Supabase anon key is a public client key; keep row-level security enabled and never use a Supabase service-role key here. `VITE_JSEARCH_API_KEY` is still accepted for local development for compatibility, but it is not exposed to the client by the current Vite config. Prefer the server-only `JSEARCH_API_KEY` name. On Vercel, set `JSEARCH_API_KEY` as a server environment variable; set the two Supabase variables as build/runtime environment variables if account features are enabled.
 
-To enable account-backed saves, create a Supabase project, apply [`supabase/migrations/202607190001_saved_jobs.sql`](supabase/migrations/202607190001_saved_jobs.sql), and configure the Supabase variables. Without them, the account page explains that accounts are not connected and saved jobs remain local to the device.
+To enable account-backed features, create a Supabase project and review/apply the migrations in filename order. Migration 001 creates saved jobs, migration 002 adds saved searches and applications, migration 003 adds private profiles, and migration 004 adds private profile photos with per-user Storage policies. The migration files are local source code; their presence does not mean they have been applied to a hosted project. In the current project status, the owner reports migration 001 is applied while migrations 002–004 remain local and unapplied. Configure the Supabase variables after the project exists. Do not use service-role credentials in this frontend.
 
 ### Getting your JSearch API Key
 
@@ -150,27 +161,26 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173)
 
+Run the mocked unit tests with `npm test`. They do not use Supabase or JSearch credentials.
+
 ---
 
-## GitHub Actions CI/CD
+## GitHub Actions CI
 
 The pipeline is defined in `.github/workflows/ci.yml` and triggers on every push to `main`.
 
 ### Pipeline Steps
 
 1. **Checkout** — pulls the latest code
-2. **Set up Node.js 20** — with npm cache enabled
+2. **Set up Node.js 22** — with npm cache enabled
 3. **Install dependencies** — `npm ci` for clean, reproducible installs
 4. **Lint** — runs ESLint across all `.js` and `.jsx` files
-5. **Build** — runs `vite build`; secrets are not required at build time
-6. **Verify** — confirms the `dist/` folder was created successfully
-7. **Upload artifact** — stores the build for 7 days
+5. **Test** — runs credential-free mocked data-service tests
+6. **Build** — runs `vite build`; secrets are not required at build time
+7. **Verify** — confirms the `dist/` folder was created successfully
+8. **Upload artifact** — stores the build for 7 days
 
-### Setting up GitHub Secrets
-
-1. Go to your repository → **Settings → Secrets and variables → Actions**
-2. Click **New repository secret**
-The workflow only lints and builds. Configure `JSEARCH_API_KEY` in the deployment platform, not as a `VITE_` build variable.
+The workflow only lints, tests, and builds. It does not deploy. Configure `JSEARCH_API_KEY` in the deployment platform, not as a `VITE_` build variable.
 
 ---
 
@@ -225,14 +235,13 @@ This allows the application to remain fully functional during external API failu
 ## Future Improvements
 
 - [ ] Distributed API rate limiting and monitoring
-- [ ] Persisted saved searches and job-application tracker
-- [ ] Automated account and API integration tests
+- [ ] Credential-bearing account and hosted API integration tests (manual/controlled environment)
 - [ ] Job alerts via email subscription
 - [ ] Advanced salary range filter
 - [ ] Company profile pages
 - [ ] Resume upload + AI job matching
-- [ ] Job application tracker
 - [ ] PWA support for offline saved jobs
+- [ ] Distributed API rate limiting and monitoring
 
 ---
 

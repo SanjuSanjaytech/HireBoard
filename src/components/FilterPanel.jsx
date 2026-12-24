@@ -1,6 +1,7 @@
 import { SlidersHorizontal, X } from 'lucide-react'
 
 const TYPES = [
+  { label: 'Any type', value: '' },
   { label: 'Full-time', value: 'FULLTIME' },
   { label: 'Part-time', value: 'PARTTIME' },
   { label: 'Contract', value: 'CONTRACTOR' },
@@ -21,128 +22,60 @@ const SORTS = [
 ]
 
 export default function FilterPanel({ filters, onChange }) {
-  const toggle = (key, val) => {
-    onChange({ ...filters, [key]: filters[key] === val ? '' : val })
-  }
+  const set = (key, value) => onChange({ ...filters, [key]: value })
   const hasFilters = filters.employment_type || filters.date_posted || filters.remote || filters.sort
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-          <SlidersHorizontal size={16} className="text-brand-600" />
-          Filters
-        </div>
+    <section aria-label="Job filters" className="surface p-4 sm:p-5">
+      <div className="mb-5 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100"><SlidersHorizontal size={16} className="text-brand-700 dark:text-brand-300" /> Refine results</h2>
         {hasFilters && (
           <button
+            type="button"
             onClick={() => onChange({ employment_type: '', date_posted: '', remote: false, sort: '' })}
-            className="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 transition-colors"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-900 dark:hover:bg-gray-800 dark:hover:text-gray-100"
           >
-            <X size={12} /> Clear
+            <X size={13} /> Clear all
           </button>
         )}
       </div>
 
-      {/* Job Type */}
-      <div className="mb-5">
-        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Job Type</p>
-        <div className="space-y-2">
+      <fieldset className="mb-5">
+        <legend className="field-label">Employment type</legend>
+        <div className="space-y-1">
           {TYPES.map(t => (
-            <label key={t.value} className="flex items-center gap-2.5 cursor-pointer group">
-              <div
-                onClick={() => toggle('employment_type', t.value)}
-                className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors cursor-pointer ${
-                  filters.employment_type === t.value
-                    ? 'bg-brand-600 border-brand-600'
-                    : 'border-gray-300 dark:border-gray-600 group-hover:border-brand-400'
-                }`}
-              >
-                {filters.employment_type === t.value && (
-                  <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 12 12">
-                    <path d="M10 3L5 8.5 2 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/>
-                  </svg>
-                )}
-              </div>
-              <span
-                onClick={() => toggle('employment_type', t.value)}
-                className={`text-sm cursor-pointer transition-colors ${
-                  filters.employment_type === t.value ? 'text-brand-600 dark:text-brand-400 font-medium' : 'text-gray-600 dark:text-gray-400'
-                }`}
-              >
-                {t.label}
-              </span>
+            <label key={t.value} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800">
+              <input type="radio" name="employment-type" checked={filters.employment_type === t.value} onChange={() => set('employment_type', t.value)} className="h-4 w-4 accent-brand-700" />
+              {t.label}
             </label>
           ))}
         </div>
-      </div>
+      </fieldset>
 
-      {/* Remote toggle */}
-      <div className="mb-5">
-        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Work Mode</p>
-        <label className="flex items-center gap-2.5 cursor-pointer group">
-          <div
-            onClick={() => onChange({ ...filters, remote: !filters.remote })}
-            className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors cursor-pointer ${
-              filters.remote ? 'bg-brand-600 border-brand-600' : 'border-gray-300 dark:border-gray-600'
-            }`}
-          >
-            {filters.remote && (
-              <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 12 12">
-                <path d="M10 3L5 8.5 2 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/>
-              </svg>
-            )}
-          </div>
-          <span className={`text-sm cursor-pointer ${filters.remote ? 'text-brand-600 dark:text-brand-400 font-medium' : 'text-gray-600 dark:text-gray-400'}`}
-            onClick={() => onChange({ ...filters, remote: !filters.remote })}>
-            Remote only
-          </span>
+      <fieldset className="mb-5">
+        <legend className="field-label">Workplace</legend>
+        <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800">
+          <input type="checkbox" checked={filters.remote} onChange={event => set('remote', event.target.checked)} className="h-4 w-4 rounded accent-brand-700" />
+          Remote only
         </label>
-      </div>
+      </fieldset>
 
-      {/* Date posted */}
-      <div className="mb-5">
-        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Date Posted</p>
-        <div className="space-y-2">
+      <fieldset className="mb-5">
+        <legend className="field-label">Date posted</legend>
+        <div className="space-y-1">
           {DATES.map(d => (
-            <label key={d.value} className="flex items-center gap-2.5 cursor-pointer group">
-              <div
-                onClick={() => toggle('date_posted', d.value)}
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors cursor-pointer ${
-                  filters.date_posted === d.value ? 'border-brand-600' : 'border-gray-300 dark:border-gray-600'
-                }`}
-              >
-                {filters.date_posted === d.value && <div className="w-2 h-2 rounded-full bg-brand-600" />}
-              </div>
-              <span
-                onClick={() => toggle('date_posted', d.value)}
-                className={`text-sm cursor-pointer ${filters.date_posted === d.value ? 'text-brand-600 dark:text-brand-400 font-medium' : 'text-gray-600 dark:text-gray-400'}`}
-              >
-                {d.label}
-              </span>
+            <label key={d.value || 'any'} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800">
+              <input type="radio" name="date-posted" checked={filters.date_posted === d.value} onChange={() => set('date_posted', d.value)} className="h-4 w-4 accent-brand-700" />
+              {d.label}
             </label>
           ))}
         </div>
-      </div>
+      </fieldset>
 
-      {/* Sort */}
-      <div>
-        <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Sort By</p>
-        <div className="flex gap-2">
-          {SORTS.map(s => (
-            <button
-              key={s.value}
-              onClick={() => onChange({ ...filters, sort: s.value })}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-colors ${
-                filters.sort === s.value
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+      <label className="field-label" htmlFor="job-sort">Sort results</label>
+      <select id="job-sort" value={filters.sort} onChange={event => set('sort', event.target.value)} className="field-control min-h-10 py-2 text-sm">
+        {SORTS.map(option => <option key={option.value || 'relevance'} value={option.value}>{option.label}</option>)}
+      </select>
+    </section>
   )
 }

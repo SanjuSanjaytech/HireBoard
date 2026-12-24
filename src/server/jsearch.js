@@ -1,5 +1,6 @@
 const RAPIDAPI_HOST = 'jsearch.p.rapidapi.com'
 const RAPIDAPI_BASE = `https://${RAPIDAPI_HOST}`
+export { MAX_JOB_ID_LENGTH } from '../utils/jobId.js'
 
 export function requestQuery(req) {
   const origin = `http://${req.headers.host || 'localhost'}`
