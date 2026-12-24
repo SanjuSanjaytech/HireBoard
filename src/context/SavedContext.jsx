@@ -1,32 +1,134 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { SavedContext } from './SavedContextValue'
+import { useAuth } from '../hooks/useAuth'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
-const SavedContext = createContext()
+function readGuestSaved() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem('savedJobs') || '[]')
+    return Array.isArray(value) ? value : []
+  } catch {
+    return []
+  }
+}
+
+function writeGuestSaved(jobs) {
+  try {
+    window.localStorage.setItem('savedJobs', JSON.stringify(jobs))
+    return true
+  } catch {
+    return false
+  }
+}
 
 export function SavedProvider({ children }) {
-  const [saved, setSaved] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('savedJobs')) || [] }
-    catch { return [] }
-  })
+  const { user, loading: authLoading } = useAuth()
+  const userId = user?.id || null
+  const [saved, setSaved] = useState(() => isSupabaseConfigured ? [] : readGuestSaved())
+  const [savedOwner, setSavedOwner] = useState(null)
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [error, setError] = useState('')
+  const pendingIds = useRef(new Set())
 
   useEffect(() => {
-    localStorage.setItem('savedJobs', JSON.stringify(saved))
-  }, [saved])
+    if (authLoading) return undefined
 
-  const toggle = (job) => {
-    setSaved(prev =>
-      prev.find(j => j.job_id === job.job_id)
-        ? prev.filter(j => j.job_id !== job.job_id)
-        : [job, ...prev]
-    )
+    let active = true
+    setError('')
+
+    if (!userId || !supabase) {
+      setSaved(readGuestSaved())
+      setSavedOwner(null)
+      setLoading(false)
+      return () => { active = false }
+    }
+
+    setSaved([])
+    setSavedOwner(null)
+    setLoading(true)
+    supabase
+      .from('saved_jobs')
+      .select('job_id, job_data')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .then(({ data, error: queryError }) => {
+        if (!active) return
+        if (queryError) {
+          setError('Your cloud-saved jobs could not be loaded. Please try again later.')
+          setSaved([])
+        } else {
+          setSaved((data || []).map(row => row.job_data).filter(Boolean))
+        }
+        setSavedOwner(userId)
+        setLoading(false)
+      })
+      .catch(() => {
+        if (!active) return
+        setError('Your cloud-saved jobs could not be loaded. Please try again later.')
+        setSaved([])
+        setSavedOwner(userId)
+        setLoading(false)
+      })
+
+    return () => { active = false }
+  }, [authLoading, userId])
+
+  // Don't briefly show another account's saved jobs while identity changes.
+  const visibleSaved = savedOwner === userId ? saved : []
+  const isLoading = authLoading || loading || (isSupabaseConfigured && savedOwner !== userId)
+
+  const toggle = async (job) => {
+    if (isLoading) throw new Error('Saved jobs are still loading. Please try again in a moment.')
+    if (!job?.job_id || pendingIds.current.has(job.job_id)) return undefined
+    pendingIds.current.add(job.job_id)
+    const alreadySaved = visibleSaved.some(item => item.job_id === job.job_id)
+    const nextSaved = alreadySaved
+      ? visibleSaved.filter(item => item.job_id !== job.job_id)
+      : [job, ...visibleSaved]
+
+    try {
+      if (userId && supabase) {
+        const result = alreadySaved
+          ? await supabase.from('saved_jobs').delete().eq('user_id', userId).eq('job_id', job.job_id)
+          : await supabase.from('saved_jobs').upsert(
+              { user_id: userId, job_id: job.job_id, job_data: job },
+              { onConflict: 'user_id,job_id' },
+            )
+        if (result.error) throw result.error
+      } else if (!writeGuestSaved(nextSaved)) {
+        throw new Error('Browser storage is unavailable, so this change could not be saved on this device.')
+      }
+
+      setSaved(nextSaved)
+      setSavedOwner(userId)
+      setError('')
+      return !alreadySaved
+    } catch (saveError) {
+      setError(saveError.message || 'This job could not be saved. Please try again.')
+      throw saveError
+    } finally {
+      pendingIds.current.delete(job.job_id)
+    }
   }
 
-  const isSaved = (id) => saved.some(j => j.job_id === id)
+  const isSaved = (id) => visibleSaved.some(job => job.job_id === id)
+
+  const clearAll = async () => {
+    if (isLoading) throw new Error('Saved jobs are still loading. Please try again in a moment.')
+    if (userId && supabase) {
+      const { error: deleteError } = await supabase.from('saved_jobs').delete().eq('user_id', userId)
+      if (deleteError) throw deleteError
+    } else if (!writeGuestSaved([])) {
+      throw new Error('Browser storage is unavailable, so saved jobs could not be cleared.')
+    }
+    setSaved([])
+    setSavedOwner(userId)
+    setError('')
+  }
 
   return (
-    <SavedContext.Provider value={{ saved, toggle, isSaved }}>
+    <SavedContext.Provider value={{ saved: visibleSaved, toggle, isSaved, clearAll, loading: isLoading, error }}>
       {children}
     </SavedContext.Provider>
   )
 }
-
-export const useSaved = () => useContext(SavedContext)

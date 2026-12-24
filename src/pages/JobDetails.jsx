@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, MapPin, Clock, Building2, ExternalLink, Bookmark, CheckCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getJobDetails, getSimilarJobs } from '../services/jobService'
-import { useSaved } from '../context/SavedContext'
+import { useSaved } from '../hooks/useSaved'
 import { JobDetailSkeleton} from '../components/LoadingSkeleton'
 import JobCard from '../components/JobCard'
 import { timeAgo, formatSalary, formatEmploymentType, employmentBadgeColor } from '../utils/helpers'
@@ -11,32 +11,45 @@ import { timeAgo, formatSalary, formatEmploymentType, employmentBadgeColor } fro
 
 export default function JobDetails() {
   const { id } = useParams()
-  const { toggle, isSaved } = useSaved()
+  const { toggle, isSaved, loading: savedJobsLoading } = useSaved()
+  const [saving, setSaving] = useState(false)
   const [job, setJob] = useState(null)
   const [similar, setSimilar] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    let active = true
+    const controller = new AbortController()
     window.scrollTo(0, 0)
     setLoading(true)
     setError(null)
-    getJobDetails(id)
+    setJob(null)
+    setSimilar([])
+    getJobDetails(id, controller.signal)
       .then(d => {
+        if (!active) return
         setJob(d.data?.[0] || null)
         setLoading(false)
       })
-      .catch(() => { setError('Failed to load job details'); setLoading(false) })
+      .catch(requestError => {
+        if (!active || requestError.name === 'AbortError') return
+        setError('Failed to load job details')
+        setLoading(false)
+      })
 
-        if (!id.startsWith('mock-')) {
-            getSimilarJobs(id)
-              .then(d =>
-                setSimilar(
-                  d.data?.slice(0, 4) || []
-                )
-              )
-              .catch(() => {})
-      }
+    if (!id.startsWith('mock-')) {
+      getSimilarJobs(id, controller.signal)
+        .then(d => {
+          if (active) setSimilar(d.data?.slice(0, 4) || [])
+        })
+        .catch(() => {})
+    }
+
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [id])
 
   if (loading) return (
@@ -55,9 +68,19 @@ export default function JobDetails() {
   const saved = isSaved(job.job_id)
   const salary = formatSalary(job.job_min_salary, job.job_max_salary, job.job_salary_currency, job.job_salary_period)
 
-  const handleSave = () => {
-    toggle(job)
-    toast.success(saved ? 'Removed from saved jobs' : 'Job saved!', { icon: saved ? '🗑️' : '🔖' })
+  const handleSave = async () => {
+    if (saving) return
+    setSaving(true)
+    try {
+      const didSave = await toggle(job)
+      if (didSave !== undefined) {
+        toast.success(didSave ? 'Job saved!' : 'Removed from saved jobs', { icon: didSave ? '🔖' : '🗑️' })
+      }
+    } catch (saveError) {
+      toast.error(saveError.message || 'Could not update saved jobs.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const renderList = (items) => {
@@ -165,6 +188,7 @@ export default function JobDetails() {
             </a>
             <button
               onClick={handleSave}
+              disabled={saving || savedJobsLoading}
               className={`w-full flex items-center justify-center gap-2 px-5 py-3 border rounded-xl font-medium text-sm transition-colors ${
                 saved
                   ? 'border-brand-200 bg-brand-50 text-brand-600 dark:border-brand-800 dark:bg-brand-900/20 dark:text-brand-400'

@@ -24,7 +24,7 @@ export default function FilterPanel({ filters, onChange }) {
   const toggle = (key, val) => {
     onChange({ ...filters, [key]: filters[key] === val ? '' : val })
   }
-  const hasFilters = filters.employment_type || filters.date_posted || filters.remote
+  const hasFilters = filters.employment_type || filters.date_posted || filters.remote || filters.sort
 
   return (
     <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 shadow-sm">

@@ -1,6 +1,6 @@
 # HireBoard — Developer Job Search Platform
 
-A modern, production-ready job board web application built with React.js and Vite. HireBoard allows developers to search real-time job listings, filter by type and date, save favourites, and apply directly — all with a polished SaaS-quality UI and full dark mode support.
+A job-search application built with React and Vite. HireBoard searches JSearch listings through server-side API routes, supports filters and job details, and lets visitors save jobs locally or use optional Supabase accounts for cross-device saved jobs.
 
 ---
 
@@ -28,11 +28,12 @@ A modern, production-ready job board web application built with React.js and Vit
 
 ## Features
 
-- **Real-time job listings** via JSearch API (RapidAPI)
+- **Job listings** via JSearch API (RapidAPI), called through server-side routes
 - **Keyword + location search** with paginated results
 - **Advanced filters** — job type, remote only, date posted, sort order
 - **Job detail page** — description, responsibilities, requirements, benefits, similar jobs
-- **Save jobs** — localStorage-based, no account required
+- **Save jobs** — localStorage for signed-out visitors; Supabase Postgres for signed-in users when configured
+- **Optional email/password accounts** via Supabase Auth
 - **Dark mode** — system preference + manual toggle
 - **Loading skeletons** — smooth perceived performance
 - **Toast notifications** — save/remove feedback
@@ -48,11 +49,12 @@ A modern, production-ready job board web application built with React.js and Vit
 |---|---|
 | Frontend | React.js 18, Vite 5 |
 | Styling | Tailwind CSS 3 |
-| Routing | React Router DOM v6 |
-| HTTP Client | Axios |
+| Routing | React Router DOM v7 |
+| HTTP Client | Native `fetch` |
 | Icons | Lucide React |
 | Notifications | React Hot Toast |
 | API | JSearch (RapidAPI) |
+| Accounts and saved-job storage | Supabase Auth and Postgres (optional configuration) |
 | CI/CD | GitHub Actions |
 | Deployment | Vercel |
 
@@ -76,7 +78,7 @@ src/
 │   ├── Jobs.jsx
 │   ├── JobDetails.jsx
 │   └── SavedJobs.jsx
-├── services/          # API integration layer
+├── services/          # Browser calls to same-origin API routes
 │   └── jobService.js
 ├── hooks/             # Custom React hooks
 │   └── useJobs.js
@@ -88,6 +90,9 @@ src/
 ├── data/              # Static mock data for API fallback
 │   └── mockJobs.js 
 └── App.jsx
+api/                   # Vercel serverless JSearch proxy routes
+src/server/            # Shared server-only JSearch request helpers
+supabase/migrations/   # Row-level-security schema for saved jobs
 ```
 
 ---
@@ -96,7 +101,7 @@ src/
 
 ### Prerequisites
 
-- Node.js v18+
+- Node.js v20.19+ or v22.12+
 - npm v9+
 - RapidAPI account with JSearch API access
 
@@ -121,8 +126,14 @@ cp .env.example .env
 Create a `.env` file in the root directory:
 
 ```env
-VITE_JSEARCH_API_KEY=your_rapidapi_key_here
+JSEARCH_API_KEY=your_rapidapi_key_here
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 ```
+
+Only `VITE_SUPABASE_*` values are exposed to browser code. The Supabase anon key is a public client key; keep row-level security enabled and never use a Supabase service-role key here. `VITE_JSEARCH_API_KEY` is still accepted for local development for compatibility, but it is not exposed to the client by the current Vite config. Prefer the server-only `JSEARCH_API_KEY` name. On Vercel, set `JSEARCH_API_KEY` as a server environment variable; set the two Supabase variables as build/runtime environment variables if account features are enabled.
+
+To enable account-backed saves, create a Supabase project, apply [`supabase/migrations/202607190001_saved_jobs.sql`](supabase/migrations/202607190001_saved_jobs.sql), and configure the Supabase variables. Without them, the account page explains that accounts are not connected and saved jobs remain local to the device.
 
 ### Getting your JSearch API Key
 
@@ -151,7 +162,7 @@ The pipeline is defined in `.github/workflows/ci.yml` and triggers on every push
 2. **Set up Node.js 20** — with npm cache enabled
 3. **Install dependencies** — `npm ci` for clean, reproducible installs
 4. **Lint** — runs ESLint across all `.js` and `.jsx` files
-5. **Build** — runs `vite build` with the API key injected from GitHub Secrets
+5. **Build** — runs `vite build`; secrets are not required at build time
 6. **Verify** — confirms the `dist/` folder was created successfully
 7. **Upload artifact** — stores the build for 7 days
 
@@ -159,8 +170,7 @@ The pipeline is defined in `.github/workflows/ci.yml` and triggers on every push
 
 1. Go to your repository → **Settings → Secrets and variables → Actions**
 2. Click **New repository secret**
-3. Name: `VITE_JSEARCH_API_KEY`
-4. Value: your RapidAPI key
+The workflow only lints and builds. Configure `JSEARCH_API_KEY` in the deployment platform, not as a `VITE_` build variable.
 
 ---
 
@@ -171,7 +181,7 @@ The pipeline is defined in `.github/workflows/ci.yml` and triggers on every push
 1. Push your code to GitHub
 2. Go to [vercel.com](https://vercel.com) → **New Project**
 3. Import your GitHub repository
-4. Add environment variable: `VITE_JSEARCH_API_KEY`
+4. Add `JSEARCH_API_KEY` as a server environment variable. To enable accounts, also add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` and apply the SQL migration.
 5. Click **Deploy**
 
 Vercel auto-detects Vite. The `vercel.json` handles SPA routing so direct URL access works correctly.
@@ -206,7 +216,7 @@ This structure improves maintainability, scalability, and developer experience.
 
 To ensure uninterrupted user experience, the application includes a fallback mechanism.
 
-If the JSearch API becomes unavailable or the RapidAPI quota is exceeded (429 response), the application automatically loads local demo job data and notifies the user through a toast message.
+If JSearch returns HTTP 429 during job search, the client displays bundled demo jobs and a toast. Other provider failures are shown as errors. The API proxy keeps the RapidAPI key server-side and uses short shared-cache headers; this project does not yet have a distributed per-user rate limiter, automated provider retry policy, or request analytics.
 
 This allows the application to remain fully functional during external API failures.
 
@@ -214,6 +224,9 @@ This allows the application to remain fully functional during external API failu
 
 ## Future Improvements
 
+- [ ] Distributed API rate limiting and monitoring
+- [ ] Persisted saved searches and job-application tracker
+- [ ] Automated account and API integration tests
 - [ ] Job alerts via email subscription
 - [ ] Advanced salary range filter
 - [ ] Company profile pages

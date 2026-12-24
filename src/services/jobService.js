@@ -1,54 +1,39 @@
-import axios from 'axios'
-import { mockJobs } from "../data/mockJobs";
+import { mockJobs } from '../data/mockJobs'
 
-const BASE = 'https://jsearch.p.rapidapi.com'
-
-const api = axios.create({
-  baseURL: BASE,
-  headers: {
-    'x-rapidapi-key': import.meta.env.VITE_JSEARCH_API_KEY,
-    'x-rapidapi-host': 'jsearch.p.rapidapi.com',
-  },
-})
+async function getJson(url, signal) {
+  const response = await fetch(url, { signal })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const error = new Error(body.error || 'The request could not be completed.')
+    error.status = response.status
+    throw error
+  }
+  return body
+}
 
 export const searchJobs = async ({
-  query = "developer",
-  location = "",
-  page = 1,
-  employment_type = "",
-  date_posted = "",
+  query = 'developer',
+  location = '',
+  cursor = '',
+  employment_type = '',
+  date_posted = '',
+  remote = false,
+  signal,
 }) => {
-  const q = location
-    ? `${query} in ${location}`
-    : query;
-
-  const params = {
-    query: q,
-    page,
-    num_pages: 1,
-  };
-
-  if (employment_type)
-    params.employment_types =
-      employment_type;
-
-  if (date_posted)
-    params.date_posted =
-      date_posted;
+  const params = new URLSearchParams({
+    query: location ? `${query} in ${location}` : query,
+  })
+  if (cursor) params.set('cursor', cursor)
+  if (employment_type) params.set('employment_type', employment_type)
+  if (date_posted) params.set('date_posted', date_posted)
+  if (remote) params.set('remote', 'true')
 
   try {
-    const { data } = await api.get(
-      "/search",
-      { params }
-    );
-
-    return data;
+    return await getJson(`/api/jobs/search?${params.toString()}`, signal)
   } catch (error) {
-    if (
-      error.response?.status === 429
-    ) {
+    if (error.status === 429) {
       return {
-        data: mockJobs,
+        data: { jobs: mockJobs, cursor: null },
         fallback: true,
       };
     }
@@ -57,8 +42,7 @@ export const searchJobs = async ({
   }
 };
 
-export const getJobDetails = async (job_id) => {
-
+export const getJobDetails = async (job_id, signal) => {
   if (job_id.startsWith('mock-')) {
     return {
       data: mockJobs.filter(
@@ -67,17 +51,11 @@ export const getJobDetails = async (job_id) => {
     }
   }
 
-  const { data } = await api.get(
-    '/job-details',
-    {
-      params: { job_id }
-    }
-  )
-
-  return data
+  const params = new URLSearchParams({ job_id })
+  return getJson(`/api/jobs/details?${params.toString()}`, signal)
 }
 
-export const getSimilarJobs = async (job_id) => {
-  const { data } = await api.get('/similar-jobs', { params: { job_id, num_pages: 1 } })
-  return data
+export const getSimilarJobs = async (job_id, signal) => {
+  const params = new URLSearchParams({ job_id })
+  return getJson(`/api/jobs/similar?${params.toString()}`, signal)
 }

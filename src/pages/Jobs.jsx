@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { SlidersHorizontal, X } from 'lucide-react'
@@ -9,43 +9,83 @@ import { JobCardSkeleton } from '../components/LoadingSkeleton'
 import EmptyState from '../components/EmptyState'
 import { useJobs } from '../hooks/useJobs'
 
-export default function Jobs() {
-  const [searchParams] = useSearchParams()
-  const { jobs, loading, error, fetch, loadMore, hasMore } = useJobs()
-  const [filters, setFilters] = useState({ employment_type: '', date_posted: '', remote: false, sort: '' })
-  const [showFilters, setShowFilters] = useState(false)
-  const [query, setQuery] = useState(searchParams.get('q') || 'developer')
-  const [location, setLocation] = useState(searchParams.get('loc') || '')
+const EMPLOYMENT_TYPE_QUERY = {
+  'full-time': 'FULLTIME',
+  fulltime: 'FULLTIME',
+  'part-time': 'PARTTIME',
+  parttime: 'PARTTIME',
+  contract: 'CONTRACTOR',
+  contractor: 'CONTRACTOR',
+  internship: 'INTERN',
+  intern: 'INTERN',
+}
 
-  const doSearch = useCallback((q, loc, f) => {
-    const params = {
-      query: f.remote ? `${q} remote` : q,
+function filtersFromParams(params) {
+  const rawType = (params.get('type') || '').toLowerCase()
+  const employmentType = EMPLOYMENT_TYPE_QUERY[rawType]
+    || (['FULLTIME', 'PARTTIME', 'CONTRACTOR', 'INTERN'].includes(params.get('type')) ? params.get('type') : '')
+
+  return {
+    employment_type: employmentType,
+    date_posted: params.get('date_posted') || params.get('date') || '',
+    remote: params.get('remote') === 'true' || rawType === 'remote',
+    sort: params.get('sort') === 'date' ? 'date' : '',
+  }
+}
+
+export default function Jobs() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { jobs, loading, error, fetch, loadMore, hasMore } = useJobs()
+  const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
+  const [showFilters, setShowFilters] = useState(false)
+  const query = searchParams.get('q') || 'developer'
+  const location = searchParams.get('loc') || ''
+
+  const doSearch = useCallback((q, loc, employmentType, datePosted, remote) => {
+    fetch({
+      query: q,
       location: loc,
-      employment_type: f.employment_type,
-      date_posted: f.date_posted,
-    }
-    fetch(params, true)
+      employment_type: employmentType,
+      date_posted: datePosted,
+      remote,
+    }, true)
   }, [fetch])
 
   useEffect(() => {
-    doSearch(query, location, filters)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    doSearch(query, location, filters.employment_type, filters.date_posted, filters.remote)
+  }, [doSearch, query, location, filters.employment_type, filters.date_posted, filters.remote])
 
   useEffect(() => {
     if (error) toast.error('Failed to load jobs. Check your API key.')
   }, [error])
 
   const handleSearch = ({ query: q, location: loc }) => {
-    setQuery(q)
-    setLocation(loc)
-    doSearch(q, loc, filters)
+    updateUrl(q, loc, filters)
   }
 
   const handleFilters = (f) => {
-    setFilters(f)
-    doSearch(query, location, f)
+    updateUrl(query, location, f)
   }
+
+  const updateUrl = (q, loc, f) => {
+    const next = new URLSearchParams()
+    if (q) next.set('q', q)
+    if (loc) next.set('loc', loc)
+    if (f.employment_type) next.set('type', f.employment_type)
+    if (f.date_posted) next.set('date_posted', f.date_posted)
+    if (f.remote) next.set('remote', 'true')
+    if (f.sort) next.set('sort', f.sort)
+    setSearchParams(next)
+  }
+
+  const visibleJobs = useMemo(() => {
+    if (filters.sort !== 'date') return jobs
+    return [...jobs].sort((a, b) => {
+      const dateA = Date.parse(a.job_posted_at_datetime_utc || '') || 0
+      const dateB = Date.parse(b.job_posted_at_datetime_utc || '') || 0
+      return dateB - dateA
+    })
+  }, [jobs, filters.sort])
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -56,7 +96,7 @@ export default function Jobs() {
 
       <div className="flex items-center justify-between mb-5">
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {loading ? 'Searching...' : `${jobs.length} jobs found`}
+          {loading ? 'Searching...' : `${visibleJobs.length} jobs found`}
         </p>
         <button
           onClick={() => setShowFilters(o => !o)}
@@ -77,18 +117,18 @@ export default function Jobs() {
 
         {/* Job list */}
         <main className="flex-1 min-w-0">
-          {loading && jobs.length === 0 ? (
+          {loading && visibleJobs.length === 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[...Array(6)].map((_, i) => <JobCardSkeleton key={i} />)}
             </div>
-          ) : error && jobs.length === 0 ? (
+          ) : error && visibleJobs.length === 0 ? (
             <EmptyState type="error" />
-          ) : jobs.length === 0 ? (
+          ) : visibleJobs.length === 0 ? (
             <EmptyState type="search" />
           ) : (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {jobs.map(job => <JobCard key={job.job_id} job={job} />)}
+                {visibleJobs.map(job => <JobCard key={job.job_id} job={job} />)}
                 {loading && [...Array(2)].map((_, i) => <JobCardSkeleton key={`sk-${i}`} />)}
               </div>
               {hasMore && !loading && (

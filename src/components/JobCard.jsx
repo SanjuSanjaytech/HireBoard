@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { Bookmark, MapPin, Clock, Building2, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useSaved } from '../context/SavedContext'
+import { useSaved } from '../hooks/useSaved'
 import { timeAgo, formatSalary, employmentBadgeColor, formatEmploymentType } from '../utils/helpers'
 import toast from 'react-hot-toast'
 
 export default function JobCard({ job }) {
-  const { toggle, isSaved } = useSaved()
+  const { toggle, isSaved, loading: savedJobsLoading } = useSaved()
+  const [saving, setSaving] = useState(false)
   const saved = isSaved(job.job_id)
 
   const salary = formatSalary(
@@ -38,13 +40,23 @@ export default function JobCard({ job }) {
 
         {/* Save button */}
         <button
-          onClick={() => {
-            const saving = !isSaved(job.job_id)
-            toggle(job)
-            toast.success(saving ? 'Job saved!' : 'Removed from saved', {
-              icon: saving ? '🔖' : '🗑️',
-            })
+          onClick={async () => {
+            if (saving) return
+            setSaving(true)
+            try {
+              const didSave = await toggle(job)
+              if (didSave !== undefined) {
+                toast.success(didSave ? 'Job saved!' : 'Removed from saved', {
+                  icon: didSave ? '🔖' : '🗑️',
+                })
+              }
+            } catch (error) {
+              toast.error(error.message || 'Could not update saved jobs.')
+            } finally {
+              setSaving(false)
+            }
           }}
+          disabled={saving || savedJobsLoading}
           className={`flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
             saved
               ? 'bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400'

@@ -1,12 +1,14 @@
 import { Link, useLocation } from 'react-router-dom'
 import { Briefcase, Sun, Moon, Menu, X } from 'lucide-react'
-import { useTheme } from '../context/ThemeContext'
-import { useSaved } from '../context/SavedContext'
+import { useTheme } from '../hooks/useTheme'
+import { useSaved } from '../hooks/useSaved'
+import { useAuth } from '../hooks/useAuth'
 import { useState } from 'react'
 
 export default function Navbar() {
   const { dark, toggle } = useTheme()
   const { saved } = useSaved()
+  const { user } = useAuth()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
 
@@ -14,6 +16,7 @@ export default function Navbar() {
     { to: '/', label: 'Home' },
     { to: '/jobs', label: 'Find Jobs' },
     { to: '/saved', label: 'Saved', badge: saved.length },
+    { to: '/account', label: user ? 'Account' : 'Sign in' },
   ]
 
   return (

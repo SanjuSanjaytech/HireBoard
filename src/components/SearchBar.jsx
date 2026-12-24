@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Search, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
@@ -6,6 +6,11 @@ export default function SearchBar({ onSearch, initialQuery = '', initialLocation
   const [query, setQuery] = useState(initialQuery)
   const [location, setLocation] = useState(initialLocation)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    setQuery(initialQuery)
+    setLocation(initialLocation)
+  }, [initialQuery, initialLocation])
 
   const submit = (e) => {
     e.preventDefault()
