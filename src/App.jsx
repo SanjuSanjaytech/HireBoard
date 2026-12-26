@@ -15,18 +15,22 @@ const SavedJobs = lazy(() => import('./pages/SavedJobs'))
 const Account = lazy(() => import('./pages/Account'))
 const SavedSearches = lazy(() => import('./pages/SavedSearches'))
 const Applications = lazy(() => import('./pages/Applications'))
+const Companies = lazy(() => import('./pages/Companies'))
+const CompanyProfile = lazy(() => import('./pages/CompanyProfile'))
 
 function RouteLoading() {
-  return <div role="status" className="page-shell py-20 text-center text-sm text-gray-500">Opening your workspace…</div>
+  return <div role="status" className="page-shell workspace-page"><div className="state-panel state-loading"><div className="state-spinner" /><span>Opening your workspace…</span></div></div>
 }
 
 function NotFound() {
   return (
-    <section className="page-shell py-16 text-center">
+    <section className="page-shell workspace-page">
+      <div className="state-panel">
       <p className="eyebrow">Page not found</p>
-      <h1 className="mt-2 font-display text-3xl text-gray-950 dark:text-white">This page isn’t here.</h1>
-      <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">The link may have changed or the listing may no longer be available.</p>
+      <h1>This page isn’t here.</h1>
+      <p>The link may have changed or the listing may no longer be available.</p>
       <Link to="/jobs" className="button-primary mt-5">Back to jobs</Link>
+      </div>
     </section>
   )
 }
@@ -39,9 +43,9 @@ export default function App() {
           <SavedProvider>
             <BrowserRouter>
               <div className="app-frame">
-                <Navbar />
                 <div className="app-content">
-                  <main id="main-content" tabIndex="-1" className="app-main outline-none">
+                  <Navbar />
+                  <main id="main-content" tabIndex="-1" className="app-main career-main outline-none">
                     <Suspense fallback={<RouteLoading />}>
                       <Routes>
                         <Route path="/" element={<Landing />} />
@@ -50,6 +54,8 @@ export default function App() {
                         <Route path="/saved" element={<SavedJobs />} />
                         <Route path="/saved-searches" element={<SavedSearches />} />
                         <Route path="/applications" element={<Applications />} />
+                        <Route path="/companies" element={<Companies />} />
+                        <Route path="/companies/:companyKey" element={<CompanyProfile />} />
                         <Route path="/account" element={<Account />} />
                         <Route path="*" element={<NotFound />} />
                       </Routes>

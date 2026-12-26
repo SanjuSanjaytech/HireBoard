@@ -12,6 +12,7 @@ export const APPLICATION_STATUSES = [
 const STATUS_VALUES = new Set(APPLICATION_STATUSES.map(status => status.value))
 const EMPLOYMENT_TYPES = new Set(['', 'FULLTIME', 'PARTTIME', 'CONTRACTOR', 'INTERN'])
 const POSTING_DATES = new Set(['', 'today', '3days', 'week', 'month'])
+const MAX_SEEN_JOB_IDS = 250
 
 export function normalizeSearchSnapshot(search = {}) {
   const query = String(search.query || '').trim()
@@ -55,6 +56,18 @@ export function savedSearchHref(searchData) {
   return `/jobs?${params.toString()}`
 }
 
+export function normalizeSavedSearchCheck(patch = {}) {
+  const seenJobIds = [...new Set((Array.isArray(patch.seen_job_ids) ? patch.seen_job_ids : [])
+    .map(id => String(id || '').trim())
+    .filter(Boolean))]
+  if (seenJobIds.length > MAX_SEEN_JOB_IDS || seenJobIds.some(id => id.length > 4000)) {
+    throw new Error(`A search check can keep up to ${MAX_SEEN_JOB_IDS} valid job IDs.`)
+  }
+  const lastCheckedAt = patch.last_checked_at == null ? null : String(patch.last_checked_at)
+  if (lastCheckedAt && !Number.isFinite(Date.parse(lastCheckedAt))) throw new Error('Invalid saved-search check time.')
+  return { seen_job_ids: seenJobIds, last_checked_at: lastCheckedAt }
+}
+
 export function toApplicationJobData(job = {}) {
   const jobId = String(job.job_id || '').trim()
   if (!jobId || jobId.length > MAX_JOB_ID_LENGTH) throw new Error('A valid job is required to add it to the tracker.')
@@ -89,6 +102,31 @@ export function normalizeApplicationPatch(patch = {}) {
     }
     result.notes = patch.notes
   }
+  for (const field of ['follow_up_at', 'interview_at']) {
+    if (!Object.hasOwn(patch, field)) continue
+    const value = patch[field] == null || patch[field] === '' ? null : String(patch[field])
+    if (value) {
+      const parsed = new Date(`${value}T00:00:00.000Z`)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+        throw new Error(`${field === 'follow_up_at' ? 'Follow-up date' : 'Interview date'} must be a valid date.`)
+      }
+    }
+    result[field] = value
+  }
+  if (Object.hasOwn(patch, 'contact_name')) {
+    if (typeof patch.contact_name !== 'string' || patch.contact_name.trim().length > 120) throw new Error('Contact name must be 120 characters or fewer.')
+    result.contact_name = patch.contact_name.trim()
+  }
+  if (Object.hasOwn(patch, 'contact_email')) {
+    const email = typeof patch.contact_email === 'string' ? patch.contact_email.trim() : ''
+    if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Error('Enter a valid contact email address.')
+    result.contact_email = email
+  }
+  if (Object.hasOwn(patch, 'resume_id')) {
+    const resumeId = patch.resume_id == null || patch.resume_id === '' ? null : String(patch.resume_id)
+    if (resumeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(resumeId)) throw new Error('Choose a valid saved resume.')
+    result.resume_id = resumeId
+  }
   if (!Object.keys(result).length) throw new Error('There are no application changes to save.')
   return result
 }
@@ -100,7 +138,7 @@ function requireUserId(userId) {
 function unwrap(result) {
   return Promise.resolve(result).then(({ data, error }) => {
     if (error) {
-      if (['42P01', 'PGRST205'].includes(error.code)) {
+      if (['42P01', 'PGRST204', 'PGRST205'].includes(error.code)) {
         const migrationError = new Error('Account storage is not ready. Apply the required local Supabase migration before using this feature.')
         migrationError.code = error.code
         throw migrationError
@@ -117,12 +155,29 @@ export function createUserDataService(client) {
     return client
   }
 
+  async function attachApplicationEvents(userId, applications) {
+    if (!applications?.length) return applications || []
+    const events = await unwrap(requireClient()
+      .from('application_events')
+      .select('id, application_id, from_status, to_status, occurred_at')
+      .eq('user_id', userId)
+      .in('application_id', applications.map(application => application.id))
+      .order('occurred_at', { ascending: true }))
+    const eventsByApplication = new Map()
+    for (const event of Array.isArray(events) ? events : []) {
+      const history = eventsByApplication.get(event.application_id) || []
+      history.push(event)
+      eventsByApplication.set(event.application_id, history)
+    }
+    return applications.map(application => ({ ...application, timeline: eventsByApplication.get(application.id) || [] }))
+  }
+
   return {
     listSavedSearches(userId) {
       requireUserId(userId)
       return unwrap(requireClient()
         .from('saved_searches')
-        .select('id, name, search_data, created_at')
+        .select('id, name, search_data, seen_job_ids, last_checked_at, created_at')
         .eq('user_id', userId)
         .order('created_at', { ascending: false }))
     },
@@ -133,7 +188,19 @@ export function createUserDataService(client) {
       return unwrap(requireClient()
         .from('saved_searches')
         .insert({ user_id: userId, ...record })
-        .select('id, name, search_data, created_at')
+        .select('id, name, search_data, seen_job_ids, last_checked_at, created_at')
+        .single())
+    },
+
+    updateSavedSearch(userId, id, patch) {
+      requireUserId(userId)
+      const update = { ...normalizeSavedSearchCheck(patch) }
+      return unwrap(requireClient()
+        .from('saved_searches')
+        .update(update)
+        .eq('user_id', userId)
+        .eq('id', id)
+        .select('id, name, search_data, seen_job_ids, last_checked_at, created_at')
         .single())
     },
 
@@ -146,19 +213,20 @@ export function createUserDataService(client) {
         .eq('id', id))
     },
 
-    listApplications(userId) {
+    async listApplications(userId) {
       requireUserId(userId)
-      return unwrap(requireClient()
+      const applications = await unwrap(requireClient()
         .from('applications')
-        .select('id, job_id, job_data, status, notes, applied_at, created_at, updated_at')
+        .select('id, job_id, job_data, status, notes, applied_at, follow_up_at, interview_at, contact_name, contact_email, resume_id, created_at, updated_at')
         .eq('user_id', userId)
         .order('updated_at', { ascending: false }))
+      return attachApplicationEvents(userId, applications || [])
     },
 
-    createApplication(userId, job) {
+    async createApplication(userId, job) {
       requireUserId(userId)
       const jobData = toApplicationJobData(job)
-      return unwrap(requireClient()
+      const application = await unwrap(requireClient()
         .from('applications')
         .insert({
           user_id: userId,
@@ -167,21 +235,32 @@ export function createUserDataService(client) {
           status: 'saved',
           notes: '',
         })
-        .select('id, job_id, job_data, status, notes, applied_at, created_at, updated_at')
+        .select('id, job_id, job_data, status, notes, applied_at, follow_up_at, interview_at, contact_name, contact_email, resume_id, created_at, updated_at')
         .single())
+      return (await attachApplicationEvents(userId, [application]))[0]
     },
 
-    updateApplication(userId, id, patch) {
+    async updateApplication(userId, id, patch) {
       requireUserId(userId)
       const update = { ...normalizeApplicationPatch(patch), updated_at: new Date().toISOString() }
       if (update.status === 'applied') update.applied_at = new Date().toISOString()
-      return unwrap(requireClient()
+      if (update.resume_id) {
+        const resume = await unwrap(requireClient()
+          .from('resumes')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('id', update.resume_id)
+          .maybeSingle())
+        if (!resume) throw new Error('Choose a resume saved in your account.')
+      }
+      const application = await unwrap(requireClient()
         .from('applications')
         .update(update)
         .eq('user_id', userId)
         .eq('id', id)
-        .select('id, job_id, job_data, status, notes, applied_at, created_at, updated_at')
+        .select('id, job_id, job_data, status, notes, applied_at, follow_up_at, interview_at, contact_name, contact_email, resume_id, created_at, updated_at')
         .single())
+      return (await attachApplicationEvents(userId, [application]))[0]
     },
 
     deleteApplication(userId, id) {

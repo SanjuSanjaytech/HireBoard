@@ -32,14 +32,24 @@ test('profile input trims fields and stores only supported preferences', () => {
     full_name: '  Sam Rivera ',
     headline: ' Product designer ',
     location: ' Portland ',
+    summary: '  I build useful products. ',
     skills: 'Figma, Research\nFigma',
+    target_roles: 'Product designer, UX researcher\nProduct designer',
+    experience_years: '5',
+    linkedin_url: 'https://www.linkedin.com/in/sam-rivera/',
+    portfolio_url: 'https://samrivera.dev/',
     preferences: { employment_type: 'FULLTIME', remote: true, ignored: 'no' },
     ignored: 'no',
   }), {
     full_name: 'Sam Rivera',
     headline: 'Product designer',
     location: 'Portland',
+    summary: 'I build useful products.',
     skills: ['Figma', 'Research'],
+    target_roles: ['Product designer', 'UX researcher'],
+    experience_years: 5,
+    linkedin_url: 'https://www.linkedin.com/in/sam-rivera',
+    portfolio_url: 'https://samrivera.dev',
     preferences: { employment_type: 'FULLTIME', remote: true },
   })
 })
@@ -50,6 +60,10 @@ test('profile validation rejects invalid name, unsupported type, and oversized s
   assert.throws(() => normalizeProfile({ full_name: 'Sam', preferences: { employment_type: 'TEMP' } }), /supported employment type/)
   assert.throws(() => normalizeProfile({ full_name: 'Sam', skills: Array.from({ length: 21 }, (_, index) => `Skill ${index}`) }), /up to 20 skills/)
   assert.throws(() => normalizeProfile({ full_name: 'Sam', skills: ['x'.repeat(41)] }), /40 characters/)
+  assert.throws(() => normalizeProfile({ full_name: 'Sam', target_roles: Array.from({ length: 7 }, (_, index) => `Role ${index}`) }), /up to 6 target roles/)
+  assert.throws(() => normalizeProfile({ full_name: 'Sam', experience_years: 2.5 }), /whole number from 0 to 60/)
+  assert.throws(() => normalizeProfile({ full_name: 'Sam', linkedin_url: 'https://linkedin.com.evil.example/in/sam' }), /point to linkedin.com/)
+  assert.throws(() => normalizeProfile({ full_name: 'Sam', portfolio_url: 'javascript:alert(1)' }), /valid HTTPS link/)
 })
 
 test('profile reads are scoped to the requested signed-in owner', async () => {
@@ -68,6 +82,8 @@ test('profile saves upsert normalized private fields under the signed-in owner',
 
   await service.saveProfile('owner-b', {
     full_name: ' Sam ', headline: ' Engineer ', location: '', skills: ['React'],
+    summary: 'Builds accessible web apps.', target_roles: ['Frontend engineer'], experience_years: 4,
+    linkedin_url: 'https://www.linkedin.com/in/sam', portfolio_url: 'https://sam.dev',
     preferences: { employment_type: 'PARTTIME', remote: false },
   })
 
@@ -75,6 +91,11 @@ test('profile saves upsert normalized private fields under the signed-in owner',
   assert.equal(payload.user_id, 'owner-b')
   assert.equal(payload.full_name, 'Sam')
   assert.deepEqual(payload.skills, ['React'])
+  assert.deepEqual(payload.target_roles, ['Frontend engineer'])
+  assert.equal(payload.summary, 'Builds accessible web apps.')
+  assert.equal(payload.experience_years, 4)
+  assert.equal(payload.linkedin_url, 'https://www.linkedin.com/in/sam')
+  assert.equal(payload.portfolio_url, 'https://sam.dev')
   assert.deepEqual(payload.preferences, { employment_type: 'PARTTIME', remote: false })
   assert.deepEqual(options, { onConflict: 'user_id' })
 })

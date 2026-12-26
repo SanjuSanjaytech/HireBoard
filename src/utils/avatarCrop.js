@@ -63,6 +63,7 @@ export function drawAvatarCrop(context, image, settings = {}, size = AVATAR_CROP
   context.imageSmoothingQuality = 'high'
   context.save()
   context.translate(size / 2 + offsets.offsetX * offsetScale, size / 2 + offsets.offsetY * offsetScale)
+  context.scale(settings.flipX ? -1 : 1, settings.flipY ? -1 : 1)
   context.rotate(geometry.radians)
   context.scale(geometry.scale, geometry.scale)
   context.drawImage(image, -imageWidth / 2, -imageHeight / 2)

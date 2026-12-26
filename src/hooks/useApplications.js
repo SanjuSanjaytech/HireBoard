@@ -37,7 +37,7 @@ export function useApplications() {
       })
       .catch(loadError => {
         if (requestVersion.current !== version) return
-        setError(['42P01', 'PGRST205'].includes(loadError.code)
+        setError(['42P01', 'PGRST204', 'PGRST205'].includes(loadError.code)
           ? 'Tracker storage is not ready. Apply the local saved-search and application migration to the Supabase project.'
           : 'Applications could not be loaded. Try again.')
         setItems([])
@@ -68,7 +68,7 @@ export function useApplications() {
       setLoadedOwner(userId)
     } catch (loadError) {
       if (requestVersion.current !== version) return
-      setError(['42P01', 'PGRST205'].includes(loadError.code)
+      setError(['42P01', 'PGRST204', 'PGRST205'].includes(loadError.code)
         ? 'Tracker storage is not ready. Apply the local saved-search and application migration to the Supabase project.'
         : 'Applications could not be loaded. Try again.')
       setItems([])

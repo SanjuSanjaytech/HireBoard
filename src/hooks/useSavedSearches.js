@@ -37,8 +37,8 @@ export function useSavedSearches({ load = true } = {}) {
       })
       .catch(loadError => {
         if (requestVersion.current !== version) return
-        setError(['42P01', 'PGRST205'].includes(loadError.code)
-          ? 'Saved-search storage is not ready. Apply the local saved-search and application migration to the Supabase project.'
+        setError(['42P01', 'PGRST204', 'PGRST205'].includes(loadError.code)
+          ? 'Saved-search storage is not ready. Apply the local workflow migrations to the Supabase project.'
           : 'Saved searches could not be loaded. Try again.')
         setItems([])
         setLoadedOwner(userId)
@@ -65,8 +65,8 @@ export function useSavedSearches({ load = true } = {}) {
       setLoadedOwner(userId)
     } catch (loadError) {
       if (requestVersion.current !== version) return
-      setError(['42P01', 'PGRST205'].includes(loadError.code)
-        ? 'Saved-search storage is not ready. Apply the local saved-search and application migration to the Supabase project.'
+      setError(['42P01', 'PGRST204', 'PGRST205'].includes(loadError.code)
+        ? 'Saved-search storage is not ready. Apply the local workflow migrations to the Supabase project.'
         : 'Saved searches could not be loaded. Try again.')
       setItems([])
       setLoadedOwner(userId)
@@ -94,5 +94,13 @@ export function useSavedSearches({ load = true } = {}) {
     setError('')
   }, [service, userId])
 
-  return { items: visibleItems, loading: isLoading, error, save, remove, reload, configured, user }
+  const update = useCallback(async (id, patch) => {
+    if (!userId) throw new Error('Sign in to update saved searches.')
+    const item = await service.updateSavedSearch(userId, id, patch)
+    setItems(previous => previous.map(current => current.id === id ? item : current))
+    setError('')
+    return item
+  }, [service, userId])
+
+  return { items: visibleItems, loading: isLoading, error, save, remove, update, reload, configured, user }
 }
