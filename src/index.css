@@ -456,6 +456,21 @@
 .account-auth-story > div { border-color: rgba(255,255,255,.15); color: #eff5e9; }
 .account-auth-story > div svg { color: #bfd784; }
 .account-auth-form { padding: 34px; }
+.avatar-crop-frame { box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px var(--line-strong); }
+.avatar-crop-controls { color: var(--ink); }
+.avatar-crop-controls > section + section { border-top: 1px solid var(--line); padding-top: 13px; }
+.avatar-crop-step { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--ink); background: var(--surface); }
+.avatar-crop-preset { min-height: 34px; flex: 1; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--surface); font-size: 10px; font-weight: 700; }
+.avatar-crop-preset.active, .avatar-crop-toggle.active { border-color: #a9c74e; color: #263723; background: #edf5cb; }
+.avatar-crop-toggle { display: inline-flex; min-height: 38px; flex: 1; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line-strong); border-radius: 9px; padding: 0 6px; color: var(--ink); background: var(--surface); font-size: 10px; font-weight: 650; }
+.avatar-crop-text-button { min-height: 34px; color: #506b3c; background: transparent; font-size: 10px; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.avatar-crop-nudge-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.avatar-crop-nudge-row button { min-height: 38px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: 15px; }
+.avatar-crop-step:disabled, .avatar-crop-preset:disabled, .avatar-crop-toggle:disabled, .avatar-crop-text-button:disabled, .avatar-crop-nudge-row button:disabled { cursor: not-allowed; opacity: .5; }
+.avatar-crop-step:hover:not(:disabled), .avatar-crop-preset:hover:not(:disabled), .avatar-crop-toggle:hover:not(:disabled), .avatar-crop-nudge-row button:hover:not(:disabled) { border-color: #a5b392; background: var(--surface-soft); }
+.avatar-crop-preset.active:hover:not(:disabled), .avatar-crop-toggle.active:hover:not(:disabled) { background: #e4efb8; }
+.dark .avatar-crop-text-button { color: #d9ed76; }
+.avatar-crop-image-info { border-top: 1px solid var(--line); padding-top: 10px; }
 .account-oauth-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .account-oauth-button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 9px; border: 1px solid var(--line-strong); border-radius: 10px; padding: 0 12px; color: var(--ink); background: var(--surface); font-size: 12px; font-weight: 700; transition: background-color .16s ease, border-color .16s ease, transform .16s ease; }
 .account-oauth-button:hover:not(:disabled) { transform: translateY(-1px); border-color: #a5b392; background: var(--surface-soft); }
