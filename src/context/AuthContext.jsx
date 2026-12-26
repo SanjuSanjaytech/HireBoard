@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './AuthContextValue'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { startOAuthSignIn } from '../services/authService'
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
@@ -44,6 +45,10 @@ export function AuthProvider({ children }) {
       const { data, error } = await supabase.auth.signUp({ email, password })
       if (error) throw error
       return data
+    },
+    async signInWithOAuth(provider) {
+      if (!supabase) throw new Error('Account service is not configured.')
+      return startOAuthSignIn(supabase, provider, window.location.origin)
     },
     async signOut() {
       if (!supabase) return

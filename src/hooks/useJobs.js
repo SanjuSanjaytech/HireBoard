@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { searchJobs } from '../services/jobService'
+import { dedupeJobs } from '../utils/jobIdentity'
 
 export function useJobs() {
   const [jobs, setJobs] = useState([])
@@ -46,7 +47,7 @@ export function useJobs() {
 
       setJobs(previous => {
         const combined = reset ? results : [...previous, ...results]
-        return [...new Map(combined.map(job => [job.job_id, job])).values()]
+        return dedupeJobs(combined)
       })
       nextCursorRef.current = nextCursor
       setHasMore(Boolean(nextCursor))

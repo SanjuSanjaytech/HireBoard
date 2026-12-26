@@ -26,8 +26,8 @@ export default function FilterPanel({ filters, onChange }) {
   const hasFilters = filters.employment_type || filters.date_posted || filters.remote || filters.sort
 
   return (
-    <section aria-label="Job filters" className="surface p-4 sm:p-5">
-      <div className="mb-5 flex items-center justify-between">
+    <section aria-label="Job filters" className="surface filter-panel">
+      <div className="filter-panel-header">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100"><SlidersHorizontal size={16} className="text-brand-700 dark:text-brand-300" /> Refine results</h2>
         {hasFilters && (
           <button
@@ -40,7 +40,7 @@ export default function FilterPanel({ filters, onChange }) {
         )}
       </div>
 
-      <fieldset className="mb-5">
+      <fieldset className="filter-group">
         <legend className="field-label">Employment type</legend>
         <div className="space-y-1">
           {TYPES.map(t => (
@@ -52,7 +52,7 @@ export default function FilterPanel({ filters, onChange }) {
         </div>
       </fieldset>
 
-      <fieldset className="mb-5">
+      <fieldset className="filter-group">
         <legend className="field-label">Workplace</legend>
         <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800">
           <input type="checkbox" checked={filters.remote} onChange={event => set('remote', event.target.checked)} className="h-4 w-4 rounded accent-brand-700" />
@@ -60,7 +60,7 @@ export default function FilterPanel({ filters, onChange }) {
         </label>
       </fieldset>
 
-      <fieldset className="mb-5">
+      <fieldset className="filter-group">
         <legend className="field-label">Date posted</legend>
         <div className="space-y-1">
           {DATES.map(d => (

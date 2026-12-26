@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowLeft, MapPin, Clock, Building2, ExternalLink, Bookmark, CheckCircle } from 'lucide-react'
+import { ArrowLeft, MapPin, Clock, Building2, ExternalLink, Bookmark, CheckCircle, Star } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getJobDetails, getSimilarJobs } from '../services/jobService'
 import { useSaved } from '../hooks/useSaved'
 import { useAuth } from '../hooks/useAuth'
 import { useApplications } from '../hooks/useApplications'
+import { useCareerLibrary } from '../hooks/useCareerLibrary'
 import { JobDetailSkeleton} from '../components/LoadingSkeleton'
 import JobCard from '../components/JobCard'
 import { timeAgo, formatSalary, formatEmploymentType, employmentBadgeColor, safeExternalUrl } from '../utils/helpers'
@@ -16,8 +17,10 @@ export default function JobDetails() {
   const { toggle, isSaved, loading: savedJobsLoading } = useSaved()
   const { user, configured } = useAuth()
   const { items: applications, track, loading: applicationsLoading } = useApplications()
+  const { companies, follow, unfollow } = useCareerLibrary()
   const [saving, setSaving] = useState(false)
   const [tracking, setTracking] = useState(false)
+  const [watchingCompany, setWatchingCompany] = useState(false)
   const [job, setJob] = useState(null)
   const [similar, setSimilar] = useState([])
   const [similarError, setSimilarError] = useState(false)
@@ -63,14 +66,14 @@ export default function JobDetails() {
   }, [id, retryCount])
 
   if (loading) return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div role="status" aria-label="Loading job details" className="page-shell job-detail-page">
       <JobDetailSkeleton />
     </div>
   )
 
   if (error || !job) return (
-    <div className="page-shell max-w-4xl py-10 text-center">
-      <div role="alert" className="surface px-6 py-12">
+    <div className="page-shell workspace-page max-w-4xl">
+      <div role="alert" className="state-panel">
         <p className="eyebrow">Job details</p>
         <h1 className="mt-2 font-display text-2xl text-gray-950 dark:text-white">{error || 'This job could not be found.'}</h1>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">The listing may have expired at its original source. You can retry or return to search.</p>
@@ -87,6 +90,8 @@ export default function JobDetails() {
   const salary = formatSalary(job.job_min_salary, job.job_max_salary, job.job_salary_currency, job.job_salary_period)
   const applyUrl = safeExternalUrl(job.job_apply_link)
   const employerWebsiteUrl = safeExternalUrl(job.employer_website)
+  const companyKey = String(job.employer_name || '').trim().toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const followedCompany = companies.find(company => company.company_name.trim().toLowerCase() === String(job.employer_name || '').trim().toLowerCase())
 
   const handleSave = async () => {
     if (saving) return
@@ -116,6 +121,24 @@ export default function JobDetails() {
     }
   }
 
+  const handleCompanyWatch = async () => {
+    if (watchingCompany) return
+    setWatchingCompany(true)
+    try {
+      if (followedCompany) {
+        await unfollow(followedCompany.id)
+        toast.success('Company removed from your watchlist.')
+      } else {
+        await follow({ company_name: job.employer_name, employer_website: job.employer_website, employer_logo: job.employer_logo })
+        toast.success('Company added to your watchlist.')
+      }
+    } catch (watchError) {
+      toast.error(watchError.message || 'Could not update your company watchlist.')
+    } finally {
+      setWatchingCompany(false)
+    }
+  }
+
   const renderList = (items) => {
     if (!items || !items.length) return null
     return (
@@ -131,16 +154,16 @@ export default function JobDetails() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Link to="/jobs" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-brand-600 dark:hover:text-brand-400 transition-colors mb-6">
+    <div className="page-shell job-detail-page">
+      <Link to="/jobs" className="detail-back-link">
         <ArrowLeft size={15} /> Back to Jobs
       </Link>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="job-detail-layout">
         {/* Main content */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="job-detail-content">
           {/* Header card */}
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 animate-fade-in">
+          <div className="detail-card detail-job-heading animate-fade-in">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800 flex items-center justify-center flex-shrink-0 overflow-hidden">
                 {job.employer_logo
@@ -148,7 +171,7 @@ export default function JobDetails() {
                   : <Building2 size={24} className="text-gray-400" />}
               </div>
               <div className="flex-1 min-w-0">
-                <h1 className="font-display text-xl font-bold text-gray-900 dark:text-gray-100 mb-1">{job.job_title}</h1>
+                <h1 className="display-heading">{job.job_title}</h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">{job.employer_name}</p>
                 <div className="flex flex-wrap gap-2 mt-3">
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${employmentBadgeColor(job.job_employment_type)}`}>
@@ -164,7 +187,7 @@ export default function JobDetails() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t border-gray-50 dark:border-gray-800 text-xs text-gray-500">
+            <div className="detail-job-facts">
               {(job.job_city || job.job_country) && (
                 <span className="flex items-center gap-1"><MapPin size={12} />{[job.job_city, job.job_country].filter(Boolean).join(', ')}</span>
               )}
@@ -174,7 +197,7 @@ export default function JobDetails() {
 
           {/* Description */}
           {job.job_description && (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6">
+            <div className="detail-card detail-description">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">Job Description</h2>
               <div className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line">
                 {job.job_description}
@@ -184,7 +207,7 @@ export default function JobDetails() {
 
           {/* Responsibilities */}
           {job.job_highlights?.Responsibilities?.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6">
+            <div className="detail-card">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 mb-1">Responsibilities</h2>
               {renderList(job.job_highlights.Responsibilities)}
             </div>
@@ -192,7 +215,7 @@ export default function JobDetails() {
 
           {/* Qualifications */}
           {job.job_highlights?.Qualifications?.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6">
+            <div className="detail-card">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 mb-1">Requirements</h2>
               {renderList(job.job_highlights.Qualifications)}
             </div>
@@ -200,7 +223,7 @@ export default function JobDetails() {
 
           {/* Benefits */}
           {job.job_highlights?.Benefits?.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6">
+            <div className="detail-card">
               <h2 className="font-semibold text-gray-900 dark:text-gray-100 mb-1">Benefits</h2>
               {renderList(job.job_highlights.Benefits)}
             </div>
@@ -210,7 +233,7 @@ export default function JobDetails() {
         {/* Sidebar */}
         <div className="space-y-4">
           {/* Apply card */}
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 sticky top-24">
+          <div className="detail-card detail-action-panel">
             {applyUrl ? (
               <a href={applyUrl} target="_blank" rel="noopener noreferrer" className="button-primary mb-3 w-full">Apply on original site <ExternalLink size={14} aria-hidden="true" /></a>
             ) : (
@@ -260,6 +283,9 @@ export default function JobDetails() {
                   Visit website <ExternalLink size={10} />
                 </a>
               )}
+              {configured && user ? <button type="button" disabled={watchingCompany || !job.employer_name} onClick={handleCompanyWatch} className="button-secondary mt-2 min-h-10 w-full px-3 text-xs"><Star size={14} fill={followedCompany ? 'currentColor' : 'none'} aria-hidden="true" />{watchingCompany ? 'Updating…' : followedCompany ? 'Following company · Remove' : 'Follow company'}</button> : <Link to="/account" className="button-secondary mt-2 min-h-10 w-full justify-center px-3 text-xs"><Star size={14} aria-hidden="true" />Sign in to follow company</Link>}
+              {configured && user && <Link to="/companies" className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-brand-800 hover:underline dark:text-brand-300">Open company watchlist <ExternalLink size={12} aria-hidden="true" /></Link>}
+              {configured && user && companyKey && <Link to={`/companies/${encodeURIComponent(companyKey)}`} className="mt-1 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-brand-800 hover:underline dark:text-brand-300">Company workspace <ExternalLink size={12} aria-hidden="true" /></Link>}
             </div>
           </div>
         </div>
@@ -267,12 +293,12 @@ export default function JobDetails() {
 
       {/* Similar jobs */}
       {similar.length > 0 && (
-        <div className="mt-12">
+        <section className="similar-jobs-section">
           <h2 className="font-display text-xl font-bold text-gray-900 dark:text-gray-100 mb-5">Similar Jobs</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {similar.map(j => <JobCard key={j.job_id} job={j} />)}
           </div>
-        </div>
+        </section>
       )}
       {similarError && <p role="status" className="mt-8 text-sm text-gray-500 dark:text-gray-400">Similar jobs could not be loaded right now.</p>}
     </div>

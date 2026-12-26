@@ -15,23 +15,50 @@ function cleanText(value, label, maxLength, { required = false } = {}) {
   return text
 }
 
+function cleanHttpsUrl(value, label, { linkedin = false } = {}) {
+  const text = cleanText(value, label, 2048)
+  if (!text) return ''
+  let url
+  try { url = new URL(text) } catch { throw new Error(`${label} must be a valid HTTPS link.`) }
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) {
+    throw new Error(`${label} must be a valid HTTPS link.`)
+  }
+  if (linkedin && url.hostname !== 'linkedin.com' && !url.hostname.endsWith('.linkedin.com')) {
+    throw new Error('LinkedIn URL must point to linkedin.com.')
+  }
+  return url.toString().replace(/\/$/, '')
+}
+
+function normalizeList(value, label, { limit, maxLength }) {
+  const source = Array.isArray(value) ? value : String(value || '').split(/[\n,]/)
+  const items = [...new Set(source.map(item => String(item).trim()).filter(Boolean))]
+  if (items.length > limit) throw new Error(`Choose up to ${limit} ${label.toLowerCase()}.`)
+  if (items.some(item => item.length > maxLength)) throw new Error(`Each ${label.toLowerCase().replace(/s$/, '')} must be ${maxLength} characters or fewer.`)
+  return items
+}
+
 export function normalizeProfile(input = {}) {
-  const sourceSkills = Array.isArray(input.skills)
-    ? input.skills
-    : String(input.skills || '').split(/[\n,]/)
-  const skills = [...new Set(sourceSkills.map(skill => String(skill).trim()).filter(Boolean))]
-  if (skills.length > 20) throw new Error('Choose up to 20 skills.')
-  if (skills.some(skill => skill.length > 40)) throw new Error('Each skill must be 40 characters or fewer.')
+  const skills = normalizeList(input.skills, 'Skills', { limit: 20, maxLength: 40 })
+  const targetRoles = normalizeList(input.target_roles, 'Target roles', { limit: 6, maxLength: 80 })
 
   const preferences = input.preferences || {}
   const employmentType = preferences.employment_type || ''
   if (!EMPLOYMENT_TYPES.has(employmentType)) throw new Error('Choose a supported employment type.')
+  const experienceYears = input.experience_years === '' || input.experience_years == null ? null : Number(input.experience_years)
+  if (experienceYears !== null && (!Number.isInteger(experienceYears) || experienceYears < 0 || experienceYears > 60)) {
+    throw new Error('Years of experience must be a whole number from 0 to 60.')
+  }
 
   return {
     full_name: cleanText(input.full_name, 'Name', 100, { required: true }),
     headline: cleanText(input.headline, 'Headline', 160),
     location: cleanText(input.location, 'Location', 120),
+    summary: cleanText(input.summary, 'Summary', 1200),
     skills,
+    target_roles: targetRoles,
+    experience_years: experienceYears,
+    linkedin_url: cleanHttpsUrl(input.linkedin_url, 'LinkedIn URL', { linkedin: true }),
+    portfolio_url: cleanHttpsUrl(input.portfolio_url, 'Portfolio URL'),
     preferences: {
       employment_type: employmentType,
       remote: preferences.remote === true,
@@ -84,7 +111,7 @@ async function unwrap(result) {
 }
 
 function profileColumns() {
-  return 'user_id, full_name, headline, location, skills, preferences, avatar_path, updated_at'
+  return 'user_id, full_name, headline, location, summary, skills, target_roles, experience_years, linkedin_url, portfolio_url, preferences, avatar_path, updated_at'
 }
 
 export function createProfileService(client) {

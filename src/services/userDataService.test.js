@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   createSavedSearchRecord,
   createUserDataService,
+  normalizeSavedSearchCheck,
   normalizeApplicationPatch,
   normalizeSearchSnapshot,
   savedSearchHref,
@@ -14,11 +15,13 @@ function mockClient(response) {
   const query = {
     select(value) { calls.push(['select', value]); return this },
     eq(field, value) { calls.push(['eq', field, value]); return this },
+    in(field, value) { calls.push(['in', field, value]); return this },
     order(field, value) { calls.push(['order', field, value]); return this },
     insert(value) { calls.push(['insert', value]); return this },
     update(value) { calls.push(['update', value]); return this },
     delete() { calls.push(['delete']); return this },
     single() { return Promise.resolve(response) },
+    maybeSingle() { return Promise.resolve(response) },
     then(resolve, reject) { return Promise.resolve(response).then(resolve, reject) },
   }
   return {
@@ -61,6 +64,15 @@ test('saved-search input rejects empty queries and unsupported filters', () => {
   assert.throws(() => createSavedSearchRecord({ query: 'engineer', date_posted: 'forever' }), /posting-date/)
 })
 
+test('saved-search checks normalize bounded IDs and timestamps', () => {
+  assert.deepEqual(normalizeSavedSearchCheck({ seen_job_ids: [' role-1 ', 'role-1', 'role-2'], last_checked_at: '2026-12-26T10:00:00.000Z' }), {
+    seen_job_ids: ['role-1', 'role-2'],
+    last_checked_at: '2026-12-26T10:00:00.000Z',
+  })
+  assert.throws(() => normalizeSavedSearchCheck({ seen_job_ids: Array.from({ length: 251 }, (_, index) => `role-${index}`) }), /up to 250/)
+  assert.throws(() => normalizeSavedSearchCheck({ seen_job_ids: [], last_checked_at: 'not-a-date' }), /check time/)
+})
+
 test('application job snapshots omit long descriptions and unrelated provider fields', () => {
   const job = toApplicationJobData({
     job_id: 'job-1',
@@ -94,15 +106,27 @@ test('application patches accept known statuses and bounded notes only', () => {
   assert.throws(() => normalizeApplicationPatch({}), /no application changes/)
 })
 
+test('application planning patches validate dates and contact details', () => {
+  assert.deepEqual(normalizeApplicationPatch({
+    follow_up_at: '2026-12-28', interview_at: '2026-12-30', contact_name: ' Alex Recruiter ', contact_email: ' alex@example.com ',
+  }), {
+    follow_up_at: '2026-12-28', interview_at: '2026-12-30', contact_name: 'Alex Recruiter', contact_email: 'alex@example.com',
+  })
+  assert.throws(() => normalizeApplicationPatch({ follow_up_at: '2026-02-31' }), /valid date/)
+  assert.throws(() => normalizeApplicationPatch({ contact_email: 'not-an-email' }), /valid contact email/)
+})
+
 test('application list queries are explicitly scoped to the signed-in user', async () => {
   const { client, calls } = mockClient({ data: [{ id: 'application-1' }], error: null })
   const service = createUserDataService(client)
 
   const rows = await service.listApplications('auth-user-1')
 
-  assert.deepEqual(rows, [{ id: 'application-1' }])
+  assert.deepEqual(rows, [{ id: 'application-1', timeline: [] }])
   assert.ok(calls.some(call => call[0] === 'from' && call[1] === 'applications'))
   assert.ok(calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'auth-user-1'))
+  assert.ok(calls.some(call => call[0] === 'from' && call[1] === 'application_events'))
+  assert.ok(calls.some(call => call[0] === 'in' && call[1] === 'application_id' && call[2][0] === 'application-1'))
 })
 
 test('saved-search inserts include the authenticated owner and normalized state', async () => {
@@ -115,6 +139,15 @@ test('saved-search inserts include the authenticated owner and normalized state'
   assert.equal(insert.user_id, 'auth-user-2')
   assert.equal(insert.name, 'Designer · Austin')
   assert.equal(insert.search_data.query, 'Designer')
+})
+
+test('saved-search check updates are scoped to both owner and saved-search ID', async () => {
+  const { client, calls } = mockClient({ data: { id: 'search-2' }, error: null })
+  await createUserDataService(client).updateSavedSearch('auth-user-2', 'search-2', {
+    seen_job_ids: ['job-a'], last_checked_at: '2026-12-26T10:00:00.000Z',
+  })
+  assert.ok(calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'auth-user-2'))
+  assert.ok(calls.some(call => call[0] === 'eq' && call[1] === 'id' && call[2] === 'search-2'))
 })
 
 test('application inserts set the owner and initial status while storing a compact job snapshot', async () => {
@@ -146,6 +179,18 @@ test('application updates filter by both owner and application id', async () => 
   assert.equal(calls.find(call => call[0] === 'update')?.[1].status, 'applied')
 })
 
+test('application resume references are checked against the signed-in owner', async () => {
+  const { client, calls } = mockClient({ data: { id: 'application-3' }, error: null })
+  const service = createUserDataService(client)
+  const resumeId = '019f7a97-e1cc-7fb0-a17b-4a93fec993cc'
+
+  await service.updateApplication('auth-user-5', 'application-3', { resume_id: resumeId })
+
+  assert.ok(calls.some(call => call[0] === 'from' && call[1] === 'resumes'))
+  assert.ok(calls.some(call => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'auth-user-5'))
+  assert.ok(calls.some(call => call[0] === 'eq' && call[1] === 'id' && call[2] === resumeId))
+})
+
 test('service surfaces database errors to callers', async () => {
   const { client } = mockClient({ data: null, error: new Error('mock database rejection') })
   const service = createUserDataService(client)
@@ -161,5 +206,5 @@ test('missing saved-search migration is reported as a local setup step', async (
 test('service refuses account data access without an owner or configured client', async () => {
   const service = createUserDataService(null)
   assert.throws(() => service.listSavedSearches(''), /Sign in/)
-  assert.throws(() => service.listApplications('auth-user-3'), /not configured/)
+  await assert.rejects(service.listApplications('auth-user-3'), /not configured/)
 })

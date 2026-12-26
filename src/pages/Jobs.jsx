@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { BookmarkPlus, SlidersHorizontal, X } from 'lucide-react'
+import { BookmarkPlus, Search, SlidersHorizontal, X } from 'lucide-react'
 import SearchBar from '../components/SearchBar'
 import FilterPanel from '../components/FilterPanel'
 import JobCard from '../components/JobCard'
@@ -89,18 +89,21 @@ export default function Jobs() {
   const clearAll = () => updateUrl(query, location, { employment_type: '', date_posted: '', remote: false, sort: '' })
 
   return (
-    <div className="page-shell py-7 sm:py-10">
-      <div className="mb-8">
-        <p className="eyebrow">Job discovery</p>
-        <h1 className="mt-2 font-display text-3xl leading-tight text-gray-900 dark:text-white sm:text-4xl">Find work that fits.</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-400">Search by role and place, then narrow the list to what matters to you.</p>
-      </div>
-
-      <div className="mb-6"><SearchBar onSearch={handleSearch} initialQuery={query} initialLocation={location} /></div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="page-shell job-search-page">
+      <header className="page-heading search-page-heading">
         <div>
-          <h2 className="font-semibold text-gray-900 dark:text-gray-100">Results for “{query}”</h2>
+          <p className="eyebrow"><Search size={13} aria-hidden="true" /> Job discovery</p>
+          <h1 className="display-heading">Find work that fits.</h1>
+          <p className="page-lede">Search by role and place, then narrow the list to what matters to you.</p>
+        </div>
+        <span className="heading-aside"><span className="heading-aside-dot" /> Listings from across the web</span>
+      </header>
+
+      <div className="search-form-panel"><SearchBar onSearch={handleSearch} initialQuery={query} initialLocation={location} /></div>
+
+      <div className="results-toolbar">
+        <div>
+          <h2>Results for <span>“{query}”</span></h2>
           <p aria-live="polite" className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {loading ? 'Searching available listings…' : `${visibleJobs.length} ${visibleJobs.length === 1 ? 'listing' : 'listings'} in this page`}
             {location ? ` near ${location}` : ''}
@@ -132,22 +135,22 @@ export default function Jobs() {
 
       {fallback && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">The job provider is rate-limiting requests. Clearly labeled demo listings are shown temporarily.</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-7">
+      <div className="job-search-layout">
         <aside id="job-filter-panel" className={`${showFilters ? 'block' : 'hidden'} lg:block`}>
-          <div className="lg:sticky lg:top-24"><FilterPanel filters={filters} onChange={handleFilters} /></div>
+          <div className="filter-sticky"><FilterPanel filters={filters} onChange={handleFilters} /></div>
         </aside>
         <section aria-label="Job search results" className="min-w-0">
           {loading && visibleJobs.length === 0 ? (
-            <div role="status" aria-label="Loading job listings" className="grid grid-cols-1 gap-3 sm:grid-cols-2">{[...Array(6)].map((_, index) => <JobCardSkeleton key={index} />)}</div>
+            <div role="status" aria-label="Loading job listings" className="job-results-list">{[...Array(5)].map((_, index) => <JobCardSkeleton key={index} />)}</div>
           ) : error && visibleJobs.length === 0 ? (
-            <div role="alert" className="surface p-8 text-center sm:p-12">
+            <div role="alert" className="state-panel">
               <p className="eyebrow">{error.message?.includes('not configured on the server') ? 'Search setup needed' : 'Search unavailable'}</p>
               <h2 className="mt-2 font-display text-2xl text-gray-900 dark:text-white">{error.message?.includes('not configured on the server') ? 'Job search is not connected yet.' : 'We couldn’t load these listings.'}</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-600 dark:text-gray-400">{error.message?.includes('not configured on the server') ? 'A project owner needs to configure the job-provider key on the server. It is not required in browser settings.' : 'The job provider may be temporarily unavailable. Your search and filters are still here.'}</p>
               <button type="button" onClick={() => doSearch(query, location, filters.employment_type, filters.date_posted, filters.remote)} className="button-primary mt-5">Try again</button>
             </div>
           ) : visibleJobs.length === 0 ? (
-            <div className="surface p-8 text-center sm:p-12">
+            <div className="state-panel">
               <p className="eyebrow">No matches yet</p>
               <h2 className="mt-2 font-display text-2xl text-gray-900 dark:text-white">Try widening your search.</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-600 dark:text-gray-400">Use a broader role or location, or clear one of the active filters.</p>
@@ -156,11 +159,11 @@ export default function Jobs() {
           ) : (
             <>
               {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">More listings could not be loaded. Try again when your connection is ready.</p>}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="job-results-list">
                 {visibleJobs.map(job => <JobCard key={job.job_id} job={job} />)}
                 {loading && [...Array(2)].map((_, index) => <JobCardSkeleton key={`loading-${index}`} />)}
               </div>
-              {hasMore && !loading && <div className="mt-7 text-center"><button type="button" onClick={loadMore} className="button-secondary">Load more listings</button></div>}
+              {hasMore && !loading && <div className="load-more-row"><button type="button" onClick={loadMore} className="button-secondary">Load more listings</button></div>}
             </>
           )}
         </section>
